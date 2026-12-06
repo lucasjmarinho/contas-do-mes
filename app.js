@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.4.0';
+const VERSAO = '1.4.1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -35,9 +35,8 @@ const P = {
 // Categorias: [ícone, cor do ícone, fundo]. A ordem aqui é a ordem no formulário.
 const CATS = {
   'Moradia': ['casa', '#1240e0', '#e8edff'], 'Mercado': ['cart', '#e8590c', '#ffe8d9'], 'Serviços': ['luz', '#b25e00', '#fff1d9'], 'Cartão': ['card', '#2f3a56', '#e7eaf2'],
-  'Carro': ['carro', '#0f7a8a', '#dcf3f5'], 'Moto': ['moto', '#8c6d1f', '#f6efd9'], 'Transporte': ['bus', '#1971c2', '#e1efff'], 'Saúde': ['saude', '#d92d20', '#fde6e4'],
-  'Beleza': ['beleza', '#c026d3', '#fae8ff'], 'Família': ['familia', '#2f7d4a', '#e3f4e8'], 'Educação': ['edu', '#7a3fd1', '#efe6fc'], 'Assinaturas': ['play', '#c2185b', '#fce4ef'],
-  'IA': ['ia', '#4c6ef5', '#e7ebff'], 'Outros': ['out', '#5a6478', '#eceef3']
+  'Carro': ['carro', '#0f7a8a', '#dcf3f5'], 'Moto': ['moto', '#8c6d1f', '#f6efd9'], 'Saúde': ['saude', '#d92d20', '#fde6e4'], 'Beleza': ['beleza', '#c026d3', '#fae8ff'],
+  'Família': ['familia', '#2f7d4a', '#e3f4e8'], 'Assinaturas': ['play', '#c2185b', '#fce4ef'], 'IA': ['ia', '#4c6ef5', '#e7ebff'], 'Outros': ['out', '#5a6478', '#eceef3']
 };
 const cat = c => CATS[c] || CATS.Outros;
 const icon = c => { const [k, fg, bg] = cat(c); return `<span class="ic" style="color:${fg};background:${bg}"><svg viewBox="0 0 24 24">${P[k]}</svg></span>`; };
@@ -266,7 +265,7 @@ function openForm(b) {
   formMode = !b ? 'unica' : isParc(b) ? 'parc' : isRec(b) ? 'mensal' : 'unica';
   $('f-pn').value = b && isParc(b) ? b.parc : ''; $('f-pk').value = b && isParc(b) ? Math.max(1, Math.min(b.parc, parcN(b, ymOf(vy, vm)))) : 1;
   recHint();
-  formCat = b ? b.cat : 'Moradia'; drawCats(); $('ovf').classList.add('on');
+  formCat = b ? (CATS[b.cat] ? b.cat : 'Outros') : 'Moradia'; drawCats(); $('ovf').classList.add('on');
   if (!b) setTimeout(() => $('f-nome').focus(), 250);
 }
 const closeAll = () => { $('ovf').classList.remove('on'); $('ovd').classList.remove('on'); };
