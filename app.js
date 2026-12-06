@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.4.1';
+const VERSAO = '1.5.0';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -39,6 +39,10 @@ const CATS = {
   'Família': ['familia', '#2f7d4a', '#e3f4e8'], 'Assinaturas': ['play', '#c2185b', '#fce4ef'], 'IA': ['ia', '#4c6ef5', '#e7ebff'], 'Outros': ['out', '#5a6478', '#eceef3']
 };
 const cat = c => CATS[c] || CATS.Outros;
+// Cor forte de cada categoria, para os cartões coloridos de "Próximas contas" (texto branco legível).
+const FORTE = { 'Moradia': '#1971c2', 'Mercado': '#d9480f', 'Serviços': '#b35c00', 'Cartão': '#495057', 'Carro': '#0c8599', 'Moto': '#8c6d1f', 'Saúde': '#c92a2a',
+  'Beleza': '#9c36b5', 'Família': '#2b8a3e', 'Assinaturas': '#c2255c', 'IA': '#4263eb', 'Outros': '#5c677d' };
+const forte = c => FORTE[c] || FORTE.Outros;
 const icon = c => { const [k, fg, bg] = cat(c); return `<span class="ic" style="color:${fg};background:${bg}"><svg viewBox="0 0 24 24">${P[k]}</svg></span>`; };
 const CK = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>';
 const SAMPLE = [
@@ -52,7 +56,7 @@ const SAMPLE = [
 // ---------- estado ----------
 // S é compartilhado (nuvem). Preferências do aparelho ficam em PREF.
 let S = { bills: [], paid: {}, membros: {}, sample: false };
-let PREF = { aviso: 1, tema: 'sistema' };
+let PREF = { aviso: 1, tema: 'sistema', nome: '' };
 try { PREF = { ...PREF, ...JSON.parse(localStorage.getItem('contas-pref') || '{}') }; } catch (e) { }
 const savePref = () => { try { localStorage.setItem('contas-pref', JSON.stringify(PREF)); } catch (e) { } };
 let modo = 'local';           // 'local' | 'nuvem'
@@ -95,6 +99,10 @@ const nomeMes = ym => { const [y, m] = ym.split('-').map(Number); return MES[m -
 const REC = '<svg class="rec" viewBox="0 0 24 24" aria-label="Repete todo mês"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>';
 const pagoInfo = (b, ym) => (S.paid[ym] && S.paid[ym][b.id]) || null;
 const isPaid = (b, ym) => !!pagoInfo(b, ym);
+const meuNome = () => modo === 'nuvem' ? ((S.membros && uid && S.membros[uid]) || '') : (PREF.nome || '');
+// Período do dia: muda a saudação e o topo (noite das 18h às 5h).
+const periodo = () => { const h = new Date().getHours(); return h < 5 ? 'noite' : h < 12 ? 'dia' : h < 18 ? 'tarde' : 'noite'; };
+function aplicarPeriodo() { const p = periodo(); document.documentElement.classList.toggle('noite', p === 'noite'); return p; }
 function nomeDe(u) { if (!u) return ''; if (u === uid) return 'você'; return (S.membros && S.membros[u]) || ''; }
 function status(b) {
   const ym = ymOf(vy, vm), p = pagoInfo(b, ym);
@@ -119,18 +127,39 @@ function render() {
   $('mes').textContent = MES[vm].slice(0, 3) + ' ' + vy;
   let tot = 0, pago = 0; const late = [];
   for (const b of bills) { tot += b.amount; if (isPaid(b, ym)) pago += b.amount; else if (dueDate(b, vy, vm) < today) late.push(b); }
-  const np = bills.filter(b => isPaid(b, ym)).length, pct = tot ? Math.round(pago / tot * 100) : 0;
-  $('pend').textContent = brl(tot - pago); $('tot').textContent = brl(tot); $('pago').textContent = brl(pago);
-  $('pct').innerHTML = pct + '%<small>pago</small>'; $('arc').style.strokeDashoffset = 314.16 * (1 - pct / 100);
-  const open = bills.filter(b => !isPaid(b, ym));
-  $('cnt').textContent = bills.length ? `${np} de ${bills.length} pagas` : 'Sem contas';
-  const nx = open.filter(b => dueDate(b, vy, vm) >= today)[0];
-  $('nxt').hidden = !nx; if (nx) $('nxt').textContent = 'Próxima: ' + nx.name + ', dia ' + Math.min(nx.day, dim(vy, vm));
+  const pct = tot ? Math.round(pago / tot * 100) : 0;
+  const open = bills.filter(b => !isPaid(b, ym)), paidL = bills.filter(b => isPaid(b, ym));
+  const p = aplicarPeriodo(), nome = meuNome().split(' ')[0];
+  $('saud').textContent = (p === 'dia' ? 'Bom dia' : p === 'tarde' ? 'Boa tarde' : 'Boa noite') + (nome ? ', ' + nome : '') + '!';
+  $('hmes').textContent = MES[vm][0].toUpperCase() + MES[vm].slice(1) + (vy !== today.getFullYear() ? ' ' + vy : '');
+  $('pend').textContent = brl(tot - pago); $('barra').style.width = pct + '%';
+  const no = open.length;
+  $('frase').textContent = !bills.length ? 'Nenhuma conta neste mês' : !no ? 'Tudo pago! Mês resolvido.' : `${pct}% pago · falta${no > 1 ? 'm' : ''} ${no} conta${no > 1 ? 's' : ''}${pct >= 50 && !late.length ? ', você chega lá!' : ''}`;
+  $('totl').textContent = bills.length ? `Total ${brl(tot)} · pago ${brl(pago)}` : '';
   $('late').hidden = !late.length;
   $('late').textContent = late.length ? `${late.length} conta${late.length > 1 ? 's' : ''} atrasada${late.length > 1 ? 's' : ''} · ${brl(late.reduce((s, b) => s + b.amount, 0))} ›` : '';
   $('sample').hidden = !S.sample;
-  const up = open.slice(0, 4);
-  $('up').innerHTML = bills.length ? (up.length ? up.map(row).join('') : '<div class="empty">Tudo pago neste mês. Bom trabalho!</div>') : '<div class="empty">Nenhuma conta ainda.<br>Toque no + para adicionar.</div>';
+  // Destaque: contas que vencem hoje ou amanhã (só no mês atual).
+  const atual = vy === today.getFullYear() && vm === today.getMonth();
+  const dd = b => Math.round((dueDate(b, vy, vm) - today) / 864e5);
+  const dest = atual ? open.filter(b => dd(b) === 0 || dd(b) === 1) : [];
+  $('hoje').innerHTML = dest.map(b => `<div class="hj" data-open="${esc(b.id)}" role="button" tabindex="0"><div class="tp"><span class="ib"><svg viewBox="0 0 24 24">${P[cat(b.cat)[0]]}</svg></span><div class="q"><small>${dd(b) ? 'Vence amanhã' : 'Vence hoje'}</small><div class="nm">${esc(b.name)}</div></div><b>${brl(b.amount)}</b></div><button class="bt" data-pay="${esc(b.id)}">${CK.replace('<svg', '<svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.8"')} Já paguei</button></div>`).join('');
+  // Próximas: todas as que faltam pagar no mês (atrasadas primeiro, pela ordem do dia).
+  const resto = open.filter(b => !dest.includes(b));
+  const quando = b => { if (!atual) return ['', 'dia ' + Math.min(b.day, dim(vy, vm))]; const d = dd(b); if (d < 0) return ['lt', 'Atrasada']; if (d === 0) return ['', 'hoje']; if (d === 1) return ['', 'amanhã']; if (d <= 7) return ['', `em ${d} dias`]; return ['', 'dia ' + Math.min(b.day, dim(vy, vm))]; };
+  $('upt').hidden = !bills.length;
+  $('up').innerHTML = !bills.length ? '<div class="empty">Nenhuma conta ainda.<br>Toque no + para adicionar.</div>'
+    : !no ? '<div class="ok"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M7 12.5l3.2 3.2L17 9"/></svg>Tudo pago neste mês. Bom trabalho!</div>'
+    : resto.map(b => { const [c, t] = quando(b); return `<div class="pc" style="background:${forte(b.cat)}" data-open="${esc(b.id)}" role="button" tabindex="0"><div class="pi"><svg viewBox="0 0 24 24">${P[cat(b.cat)[0]]}</svg><button class="pk" data-pay="${esc(b.id)}" aria-label="Marcar como paga: ${esc(b.name)}">${CK}</button></div><div><div class="pn">${esc(b.name)}</div><span class="ps ${c}">${esc(t)}</span></div><b class="pv">${brl(b.amount)}</b></div>`; }).join('');
+  if (bills.length && no && !resto.length) $('upt').hidden = true;
+  // Pagas: com a inicial de quem pagou.
+  $('pgt').hidden = $('pg').hidden = !paidL.length;
+  $('pg').innerHTML = paidL.map(b => {
+    const pi = pagoInfo(b, ym), by = pi && typeof pi === 'object' ? pi.by : '', nm = by ? nomeDe(by) : '';
+    const ini = by && S.membros && S.membros[by] ? S.membros[by].charAt(0).toUpperCase() : '';
+    const av = ini ? `<span class="av" style="background:${by === uid ? '#1971c2' : '#c2255c'}">${esc(ini)}</span>` : `<span class="av" style="background:#099268">${CK}</span>`;
+    return `<div class="pg" data-open="${esc(b.id)}" role="button" tabindex="0">${icon(b.cat)}<div><div class="nm">${esc(b.name)}</div><div class="sb">${nm ? 'Pago por ' + esc(nm) : 'Pago'} · dia ${Math.min(b.day, dim(vy, vm))}</div></div>${av}<b class="amt">${brl(b.amount)}</b></div>`;
+  }).join('');
   const cm = {}; for (const b of bills) cm[b.cat] = (cm[b.cat] || 0) + b.amount;
   const cs = Object.entries(cm).sort((a, b) => b[1] - a[1]);
   $('stk').innerHTML = cs.map(([k, v]) => `<i style="flex:${v};background:${cat(k)[1]}"></i>`).join('') || '<i style="flex:1;background:var(--line)"></i>';
@@ -153,7 +182,11 @@ function render() {
   const gb = S.bills.filter(aindaVale);
   $('gl').innerHTML = gb.length ? gb.map(b => `<a href="${esc(gcal(b))}" target="_blank" rel="noopener">${esc(b.name)}<span>+ Adicionar</span></a>`).join('') : '<div class="sub">Cadastre contas primeiro.</div>';
   // ajustes
-  $('acc').hidden = modo !== 'nuvem'; $('nosync').hidden = modo === 'nuvem';
+  $('nosync').hidden = modo === 'nuvem'; $('sair').hidden = modo !== 'nuvem';
+  if (modo === 'local') {
+    $('who').textContent = PREF.nome || 'Este aparelho'; $('whoe').textContent = 'Modo local'; $('av').textContent = (PREF.nome || '?').charAt(0).toUpperCase();
+    if (document.activeElement !== $('f-meunome')) $('f-meunome').value = PREF.nome || '';
+  }
   if (modo === 'nuvem' && auth && auth.currentUser) {
     const meu = (S.membros && S.membros[uid]) || '';
     $('who').textContent = meu || 'Sem nome'; $('whoe').textContent = auth.currentUser.email || '';
@@ -172,8 +205,9 @@ const TT = { inicio: 'Resumo', contas: 'Contas', calendario: 'Calendário', ajus
 function route() {
   const h = location.hash.slice(1), v = TABS.some(t => t[0] === h) ? h : 'inicio';
   for (const [t] of TABS) $('v-' + t).hidden = t !== v;
-  $('vt').textContent = TT[v]; $('add').hidden = v === 'ajustes';
-  $('tabs').innerHTML = TABS.map(([k, l, s]) => `<a href="#${k}"${k === v ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24">${s}</svg>${l}</a>`).join('');
+  $('vt').textContent = TT[v]; $('add').hidden = v === 'ajustes'; document.querySelector('.hd').hidden = v === 'inicio';
+  const ab = TABS.map(([k, l, s]) => `<a href="#${k}"${k === v ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24">${s}</svg>${l}</a>`);
+  ab.splice(2, 0, '<span aria-hidden="true"></span>'); $('tabs').innerHTML = ab.join('');
   scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
@@ -213,7 +247,19 @@ function togglePay(id) {
   const ym = ymOf(vy, vm); S.paid[ym] = S.paid[ym] || {};
   const b = S.bills.find(x => x.id === id);
   if (S.paid[ym][id]) { delete S.paid[ym][id]; render(); gravarPago(ym, id, null); toast('Marcada como não paga'); }
-  else { const v = { d: hojeStr(), by: uid || '' }; S.paid[ym][id] = v; render(); gravarPago(ym, id, v); toast(`${b ? b.name : 'Conta'}: paga ✓`); }
+  else {
+    const v = { d: hojeStr(), by: uid || '' }; S.paid[ym][id] = v; render(); gravarPago(ym, id, v);
+    const falta = doMes(vy, vm).filter(x => !isPaid(x, ym)).length;
+    toast(falta ? `${b ? b.name : 'Conta'}: paga ✓` : 'Tudo pago neste mês!'); if (!falta) confete();
+    for (const el of document.querySelectorAll(`[data-pay="${CSS.escape(id)}"]`)) { el.classList.add('pop'); setTimeout(() => el.classList.remove('pop'), 400); }
+  }
+}
+
+function confete() {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const c = document.createElement('div'); c.className = 'conf'; const cores = ['#ffd43b', '#ffa94d', '#12b886', '#4dabf7', '#e64980', '#845ef7'];
+  for (let i = 0; i < 70; i++) { const e = document.createElement('i'); e.style.left = Math.random() * 100 + '%'; e.style.background = cores[i % cores.length]; e.style.animationDelay = Math.random() * .6 + 's'; e.style.animationDuration = 1.4 + Math.random() + 's'; c.appendChild(e); }
+  document.body.appendChild(c); setTimeout(() => c.remove(), 3200);
 }
 
 // ---------- detalhe ----------
@@ -325,6 +371,7 @@ function setFilt(v) { filt = v; for (const x of document.querySelectorAll('[data
 $('late').onclick = () => { setFilt('apagar'); location.hash = 'contas'; };
 $('prev').onclick = () => { vm--; if (vm < 0) { vm = 11; vy--; } selDay = null; render(); };
 $('next').onclick = () => { vm++; if (vm > 11) { vm = 0; vy++; } selDay = null; render(); };
+$('hprev').onclick = () => $('prev').onclick(); $('hnext').onclick = () => $('next').onclick();
 $('clr').onclick = () => { const prev = snap(); S.bills = []; S.paid = {}; S.sample = false; render(); gravar({ bills: [], paid: {}, sample: false }); toast('Exemplos apagados', prev); };
 $('ics').onclick = () => {
   if (!S.bills.filter(aindaVale).length) { toast('Nenhuma conta futura para adicionar.'); return; }
@@ -347,7 +394,9 @@ $('impb').onclick = () => {
 let nomeT;
 $('f-meunome').oninput = () => {
   clearTimeout(nomeT); nomeT = setTimeout(() => {
-    if (modo !== 'nuvem' || !uid) return; const v = $('f-meunome').value.trim().slice(0, 30);
+    const v = $('f-meunome').value.trim().slice(0, 30);
+    if (modo === 'local') { PREF.nome = v; savePref(); render(); return; }
+    if (!uid) return;
     S.membros = { ...(S.membros || {}), [uid]: v }; F.updateDoc(ref, new F.FieldPath('membros', uid), v).catch(() => toast('Não salvou o nome.'));
   }, 700);
 };
@@ -358,7 +407,7 @@ function aplicarTema() {
   const t = PREF.tema, root = document.documentElement;
   if (t === 'claro') root.dataset.theme = 'light'; else if (t === 'escuro') root.dataset.theme = 'dark'; else delete root.dataset.theme;
   const escuro = t === 'escuro' || (t !== 'claro' && escuroMQ.matches);
-  for (const m of document.querySelectorAll('meta[name=theme-color]')) m.content = escuro ? '#0a0d18' : '#f4f6fb';
+  for (const m of document.querySelectorAll('meta[name=theme-color]')) m.content = escuro ? '#0e1420' : '#f3f7fc';
   for (const b of document.querySelectorAll('[data-tema]')) b.setAttribute('aria-pressed', b.dataset.tema === (t || 'sistema'));
 }
 $('tema').onclick = e => { const b = e.target.closest('[data-tema]'); if (!b) return; e.stopPropagation(); PREF.tema = b.dataset.tema; savePref(); aplicarTema(); };
@@ -369,8 +418,9 @@ aplicarTema();
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   const n = new Date(), t = new Date(n.getFullYear(), n.getMonth(), n.getDate());
-  if (t.getTime() !== today.getTime()) { today = t; render(); }
+  if (t.getTime() !== today.getTime()) { today = t; render(); } else render();
 });
+let perAtual = periodo(); setInterval(() => { const p = periodo(); if (p !== perAtual) { perAtual = p; render(); } }, 60000);
 
 // ---------- inicialização ----------
 $('ver').textContent = 'Contas do Mês · versão ' + VERSAO;

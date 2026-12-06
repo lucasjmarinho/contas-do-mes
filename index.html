@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f4f6fb" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0a0d18" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f3f7fc" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0e1420" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -15,11 +15,13 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <script>
 // Aplica o tema escolhido (Ajustes → Aparência) antes de desenhar, para não piscar.
 try { var t = JSON.parse(localStorage.getItem('contas-pref') || '{}').tema; if (t === 'claro' || t === 'escuro') document.documentElement.dataset.theme = t === 'claro' ? 'light' : 'dark'; } catch (e) { }
+// Topo muda com a hora: noite das 18h às 5h.
+var hh = new Date().getHours(); if (hh >= 18 || hh < 5) document.documentElement.classList.add('noite');
 </script>
 </head>
 <body>
@@ -30,16 +32,23 @@ try { var t = JSON.parse(localStorage.getItem('contas-pref') || '{}').tema; if (
   </header>
 
   <section id="v-inicio">
-    <div class="hero">
-      <div><div class="l">Falta pagar este mês</div><div class="big num" id="pend">R$ 0,00</div>
-        <div class="chips"><span class="chip" id="cnt"></span><span class="chip" id="nxt"></span></div></div>
-      <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="rgba(255,255,255,.2)" stroke-width="12" fill="none"/><circle id="arc" cx="60" cy="60" r="50" stroke="#fff" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16"/></svg><b id="pct">0%<small>pago</small></b></div>
+    <div class="hero" id="hero">
+      <svg class="deco dia" viewBox="0 0 200 200" aria-hidden="true"><circle cx="150" cy="30" r="60" fill="#fff" opacity=".08"/><circle cx="180" cy="150" r="34" fill="#fff" opacity=".08"/><rect x="92" y="124" width="10" height="10" rx="2" fill="#ffd43b" transform="rotate(20 97 129)"/><circle cx="150" cy="122" r="5" fill="#9bf6d0"/><rect x="155" y="92" width="8" height="8" rx="2" fill="#fff" opacity=".7" transform="rotate(-15 159 96)"/></svg>
+      <svg class="deco noite" viewBox="0 0 200 200" aria-hidden="true"><path d="M162 86a26 26 0 1 0 22 40a22 22 0 0 1-22-40z" fill="#fff3c4"/><g fill="#fff"><path d="M82 104l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M118 78l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" opacity=".8"/><circle cx="100" cy="16" r="1.8" opacity=".6"/><circle cx="30" cy="72" r="2" opacity=".7"/><circle cx="190" cy="168" r="2" opacity=".6"/></g></svg>
+      <div class="htop"><span id="saud">Olá!</span><div class="mon hmon"><button id="hprev" aria-label="Mês anterior">‹</button><span id="hmes"></span><button id="hnext" aria-label="Próximo mês">›</button></div></div>
+      <div class="l">Ainda falta pagar</div>
+      <div class="big num" id="pend">R$ 0,00</div>
+      <div class="bar"><i id="barra"></i></div>
+      <div class="frase" id="frase"></div>
+      <div class="totl" id="totl"></div>
     </div>
-    <div class="stats"><div class="st"><span>Total</span><b id="tot">—</b></div><div class="st"><span>Pago</span><b id="pago">—</b></div></div>
     <button class="alert" id="late" hidden></button>
     <div class="sample" id="sample" hidden><span>Estas são contas de exemplo.</span><button id="clr">Apagar exemplos</button></div>
-    <h2>Próximos vencimentos <a href="#contas">Ver todas</a></h2>
-    <div class="list" id="up"></div>
+    <div id="hoje"></div>
+    <h2 id="upt">Próximas contas <a href="#contas">Ver todas</a></h2>
+    <div class="pcs" id="up"></div>
+    <h2 id="pgt">Já pagas</h2>
+    <div class="list" id="pg"></div>
     <h2>Para onde vai o dinheiro</h2>
     <div class="cats"><div class="stk" id="stk"></div><div class="lg" id="lg"></div></div>
   </section>
@@ -63,7 +72,7 @@ try { var t = JSON.parse(localStorage.getItem('contas-pref') || '{}').tema; if (
     </div>
     <div class="set" id="nosync" hidden>
       <span class="badge">Modo local</span>
-      <p style="margin-top:10px">A sincronização ainda não foi configurada. As contas ficam salvas só neste aparelho.</p>
+      <p style="margin-top:10px;margin-bottom:0">A sincronização ainda não foi configurada. As contas ficam salvas só neste aparelho.</p>
     </div>
     <div class="set">
       <h2 style="margin-top:0">Aparência</h2>

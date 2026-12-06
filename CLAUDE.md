@@ -5,7 +5,10 @@ a partir da branch `main` (raiz). Não há etapa de build: os arquivos são serv
 
 ## Arquivos
 - `index.html` — estrutura das telas (abas Início, Contas, Calendário, Ajustes; login).
-- `styles.css` — visual (cobalto #1240e0, Space Grotesk + Inter, claro/escuro automático).
+- `styles.css` — visual "Oceano" (Poppins; topo em degradê #1864ab→#0c8599, que vira #141a4a→#5f3dc4
+  à noite via classe `noite` no `<html>`, das 18h às 5h; cartão laranja "Vence hoje"; próximas contas em
+  cartões com a cor forte da categoria (`FORTE` em app.js); claro/escuro via `light-dark()`).
+  `--pri` é cor de fundo (botões), `--prit` é cor de texto/ícone (mais clara no tema escuro).
 - `app.js` — toda a lógica (módulo ES). Dois modos:
   - **local**: `firebaseConfig` nulo → dados no `localStorage` (`contas-local`), com contas de exemplo.
   - **nuvem**: Firebase Auth (e-mail/senha) + Firestore, documento único `casas/{CASA}`.
