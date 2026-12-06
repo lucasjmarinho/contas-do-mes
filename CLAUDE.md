@@ -20,7 +20,9 @@ a partir da branch `main` (raiz). Não há etapa de build: os arquivos são serv
 
 ## Modelo de dados (casas/{CASA})
 ```
-bills:   [{ id, name, amount, day (1–31), cat, note }]
+bills:   [{ id, name, amount, day (1–31), cat, note, rec, start?, end?, ym? }]
+         // rec !== false: repete todo mês de start até end (AAAA-MM, opcionais; sem rec = recorrente)
+         // rec === false: conta avulsa, aparece só no mês ym
 paid:    { "AAAA-MM": { <billId>: { d: "AAAA-MM-DD", by: <uid> } } }
 membros: { <uid>: "Nome" }
 sample:  boolean (contas de exemplo)

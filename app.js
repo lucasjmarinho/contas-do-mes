@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.0.0';
+const VERSAO = '1.1.0';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -69,6 +69,14 @@ async function gravarPago(ym, id, valor) {
 
 // ---------- regras de datas e status ----------
 const dueDate = (b, y, m) => new Date(y, m, Math.min(b.day, dim(y, m)));
+// Recorrência: rec !== false → repete todo mês de `start` até `end` (AAAA-MM, opcionais).
+// rec === false → aparece só no mês `ym`. Contas antigas (sem `rec`) são recorrentes.
+const isRec = b => b.rec !== false;
+const visivel = (b, ym) => isRec(b) ? ((!b.start || b.start <= ym) && (!b.end || ym <= b.end)) : b.ym === ym;
+const doMes = (y, m) => { const ym = ymOf(y, m); return S.bills.filter(b => visivel(b, ym)); };
+const prevYm = (y, m) => m === 0 ? ymOf(y - 1, 11) : ymOf(y, m - 1);
+const nomeMes = ym => { const [y, m] = ym.split('-').map(Number); return MES[m - 1] + ' de ' + y; };
+const REC = '<svg class="rec" viewBox="0 0 24 24" aria-label="Repete todo mês"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>';
 const pagoInfo = (b, ym) => (S.paid[ym] && S.paid[ym][b.id]) || null;
 const isPaid = (b, ym) => !!pagoInfo(b, ym);
 function nomeDe(u) { if (!u) return ''; if (u === uid) return 'você'; return (S.membros && S.membros[u]) || ''; }
@@ -86,9 +94,9 @@ function status(b) {
 // ---------- desenho ----------
 const row = b => {
   const p = isPaid(b, ymOf(vy, vm)); const [c, t] = status(b);
-  return `<div class="it${p ? ' paid' : ''}" data-open="${esc(b.id)}" role="button" tabindex="0">${icon(b.cat)}<div><div class="nm">${esc(b.name)}</div><span class="tag ${c}">${esc(t)}</span></div><div class="amt">${brl(b.amount)}</div><button class="ck" data-pay="${esc(b.id)}" aria-label="${p ? 'Desmarcar' : 'Marcar como paga'}: ${esc(b.name)}">${CK}</button></div>`;
+  return `<div class="it${p ? ' paid' : ''}" data-open="${esc(b.id)}" role="button" tabindex="0">${icon(b.cat)}<div><div class="nm">${esc(b.name)}${isRec(b) ? REC : ''}</div><span class="tag ${c}">${esc(t)}</span></div><div class="amt">${brl(b.amount)}</div><button class="ck" data-pay="${esc(b.id)}" aria-label="${p ? 'Desmarcar' : 'Marcar como paga'}: ${esc(b.name)}">${CK}</button></div>`;
 };
-const sorted = () => [...S.bills].sort((a, b) => a.day - b.day || a.name.localeCompare(b.name));
+const sorted = () => doMes(vy, vm).sort((a, b) => a.day - b.day || a.name.localeCompare(b.name));
 
 function render() {
   const ym = ymOf(vy, vm), bills = sorted();
@@ -126,7 +134,8 @@ function render() {
   $('dayt').textContent = selDay ? `Dia ${selDay} de ${MES[vm]}` : 'Todas neste mês';
   $('dayl').innerHTML = dl.length ? dl.map(row).join('') : '<div class="empty">Nenhuma conta neste dia.</div>';
   $('opts').innerHTML = [[0, 'No dia'], [1, '1 dia antes'], [2, '2 dias'], [3, '3 dias'], [5, '5 dias'], [7, '1 semana']].map(([v, t]) => `<button data-av="${v}" aria-pressed="${+PREF.aviso === v}">${t}</button>`).join('');
-  $('gl').innerHTML = bills.length ? bills.map(b => `<a href="${esc(gcal(b))}" target="_blank" rel="noopener">${esc(b.name)}<span>+ Adicionar</span></a>`).join('') : '<div class="sub">Cadastre contas primeiro.</div>';
+  const gb = S.bills.filter(aindaVale);
+  $('gl').innerHTML = gb.length ? gb.map(b => `<a href="${esc(gcal(b))}" target="_blank" rel="noopener">${esc(b.name)}<span>+ Adicionar</span></a>`).join('') : '<div class="sub">Cadastre contas primeiro.</div>';
   // ajustes
   $('acc').hidden = modo !== 'nuvem'; $('nosync').hidden = modo === 'nuvem';
   if (modo === 'nuvem' && auth && auth.currentUser) {
@@ -143,7 +152,7 @@ const TABS = [
   ['contas', 'Contas', '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>'],
   ['calendario', 'Calendário', '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
   ['ajustes', 'Ajustes', '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>']];
-const TT = { inicio: 'Resumo', contas: 'Minhas contas', calendario: 'Calendário', ajustes: 'Ajustes' };
+const TT = { inicio: 'Resumo', contas: 'Contas', calendario: 'Calendário', ajustes: 'Ajustes' };
 function route() {
   const h = location.hash.slice(1), v = TABS.some(t => t[0] === h) ? h : 'inicio';
   for (const [t] of TABS) $('v-' + t).hidden = t !== v;
@@ -155,21 +164,24 @@ addEventListener('hashchange', route);
 
 // ---------- calendário (iPhone .ics e Google Agenda) ----------
 const ymd = d => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
-function nextDue(b) { let y = today.getFullYear(), m = today.getMonth(), d = dueDate(b, y, m); if (d < today) { m++; if (m > 11) { m = 0; y++; } d = dueDate(b, y, m); } return d; }
+function nextDue(b) { if (!isRec(b)) { const [yy, mm] = b.ym.split('-').map(Number); return dueDate(b, yy, mm - 1); } let y = today.getFullYear(), m = today.getMonth(), d = dueDate(b, y, m); if (d < today) { m++; if (m > 11) { m = 0; y++; } d = dueDate(b, y, m); } return d; }
 function rrule(b) { if (b.day <= 28) return 'FREQ=MONTHLY;BYMONTHDAY=' + b.day; const l = []; for (let i = 28; i <= b.day; i++) l.push(i); return 'FREQ=MONTHLY;BYMONTHDAY=' + l.join(',') + ';BYSETPOS=-1'; }
 const ttl = b => `Vencimento: ${b.name} (${brl(b.amount)})`;
 const desc = b => `Valor: ${brl(b.amount)}\nCategoria: ${b.cat}${b.note ? '\n' + b.note : ''}`;
+// RRULE com UNTIL quando a conta recorrente tem mês final.
+function rruleFull(b) { if (!b.end) return rrule(b); const [y, m] = b.end.split('-').map(Number); return rrule(b) + ';UNTIL=' + y + pad(m) + pad(dim(y, m - 1)); }
+const aindaVale = b => isRec(b) ? (!b.end || b.end >= ymOf(today.getFullYear(), today.getMonth())) : nextDue(b) >= today;
 function gcal(b) {
   const d = nextDue(b), e = new Date(d); e.setDate(e.getDate() + 1);
-  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(ttl(b)) + '&dates=' + ymd(d) + '/' + ymd(e) + '&recur=' + encodeURIComponent('RRULE:' + rrule(b)) + '&details=' + encodeURIComponent(desc(b));
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(ttl(b)) + '&dates=' + ymd(d) + '/' + ymd(e) + (isRec(b) ? '&recur=' + encodeURIComponent('RRULE:' + rruleFull(b)) : '') + '&details=' + encodeURIComponent(desc(b));
 }
 const ie = s => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
 function ics() {
   const n = +PREF.aviso, st = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''), tr = n === 0 ? 'PT9H' : `-P${n - 1}DT15H`;
   const al = (t, d) => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + ie(d), 'TRIGGER:' + t, 'END:VALARM'];
-  const ev = S.bills.map(b => {
+  const ev = S.bills.filter(aindaVale).map(b => {
     const d = nextDue(b), e = new Date(d); e.setDate(e.getDate() + 1);
-    return ['BEGIN:VEVENT', 'UID:conta-' + b.id + '@contas-do-mes', 'DTSTAMP:' + st, 'DTSTART;VALUE=DATE:' + ymd(d), 'DTEND;VALUE=DATE:' + ymd(e), 'RRULE:' + rrule(b), 'SUMMARY:' + ie(ttl(b)), 'DESCRIPTION:' + ie(desc(b)), 'TRANSP:TRANSPARENT',
+    return ['BEGIN:VEVENT', 'UID:conta-' + b.id + '@contas-do-mes', 'DTSTAMP:' + st, 'DTSTART;VALUE=DATE:' + ymd(d), 'DTEND;VALUE=DATE:' + ymd(e), ...(isRec(b) ? ['RRULE:' + rruleFull(b)] : []), 'SUMMARY:' + ie(ttl(b)), 'DESCRIPTION:' + ie(desc(b)), 'TRANSP:TRANSPARENT',
       ...al(tr, n ? `${b.name} vence em ${n} dia(s)` : `${b.name} vence hoje`), ...(n ? al('PT9H', b.name + ' vence hoje') : []), 'END:VEVENT'].join('\r\n');
   });
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Contas do Mes//PT-BR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Contas do mês', ...ev, 'END:VCALENDAR'].join('\r\n');
@@ -194,17 +206,23 @@ function openDet(id) {
   const p = isPaid(b, ymOf(vy, vm)); const [c, t] = status(b);
   $('det').innerHTML = `<div class="grab"></div><div class="dh">${icon(b.cat)}<div><div class="nm" style="font-size:18px">${esc(b.name)}</div><span class="tag ${c}">${esc(t)}</span></div></div>
   <div class="dv">${brl(b.amount)}</div>
-  <div class="kv"><div><span>Vence</span><b>todo dia ${b.day}</b></div><div><span>Categoria</span><b>${esc(b.cat)}</b></div><div><span>Neste mês</span><b>${dueDate(b, vy, vm).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'long' })}</b></div>${b.note ? `<div><span>Obs.</span><b>${esc(b.note)}</b></div>` : ''}</div>
+  <div class="kv"><div><span>Repetição</span><b>${isRec(b) ? 'Todo mês' + (b.end ? ' até ' + nomeMes(b.end) : '') : 'Só em ' + nomeMes(b.ym)}</b></div><div><span>Vence</span><b>${isRec(b) ? 'todo dia ' + b.day : 'dia ' + b.day}</b></div><div><span>Categoria</span><b>${esc(b.cat)}</b></div><div><span>Neste mês</span><b>${dueDate(b, vy, vm).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'long' })}</b></div>${b.note ? `<div><span>Obs.</span><b>${esc(b.note)}</b></div>` : ''}</div>
   <button class="bt p" data-act="pay">${p ? 'Desmarcar pagamento' : 'Marcar como paga'}</button>
   <button class="bt s" data-act="edit">Editar</button>
   <a class="bt s" style="text-decoration:none" href="${esc(gcal(b))}" target="_blank" rel="noopener">Adicionar ao Google Agenda</a>
-  <button class="bt d" data-act="del">Excluir conta</button>`;
+  ${isRec(b) ? '<button class="bt d" data-act="stop">Parar de repetir a partir deste mês</button>' : ''}
+  <button class="bt d" data-act="del">${isRec(b) ? 'Excluir de todos os meses' : 'Excluir conta'}</button>`;
   $('det').dataset.id = id; $('ovd').classList.add('on');
 }
 $('det').onclick = e => {
   const a = e.target.closest('[data-act]'); if (!a) return; e.stopPropagation(); const id = $('det').dataset.id;
   if (a.dataset.act === 'pay') { closeAll(); togglePay(id); }
   if (a.dataset.act === 'edit') { closeAll(); openForm(S.bills.find(x => x.id === id)); }
+  if (a.dataset.act === 'stop') {
+    const prev = snap(), b = S.bills.find(x => x.id === id), end = prevYm(vy, vm);
+    S.bills = (b.start && end < b.start) ? S.bills.filter(x => x.id !== id) : S.bills.map(x => x.id === id ? { ...x, end } : x);
+    closeAll(); render(); gravar({ bills: S.bills }); toast(`“${b.name}” não repete mais a partir de ${MES[vm]}`, prev);
+  }
   if (a.dataset.act === 'del') {
     const prev = snap(), b = S.bills.find(x => x.id === id);
     S.bills = S.bills.filter(x => x.id !== id); closeAll(); render(); gravar({ bills: S.bills }); toast(`“${b.name}” excluída`, prev);
@@ -217,6 +235,7 @@ $('cg').onclick = e => { const b = e.target.closest('[data-cat]'); if (b) { e.st
 function openForm(b) {
   editId = b ? b.id : null; $('ft').textContent = b ? 'Editar conta' : 'Nova conta';
   $('f-nome').value = b ? b.name : ''; $('f-val').value = b ? b.amount.toFixed(2).replace('.', ',') : ''; $('f-dia').value = b ? b.day : ''; $('f-obs').value = b ? b.note : '';
+  $('f-rec').checked = b ? isRec(b) : false; recHint();
   formCat = b ? b.cat : 'Moradia'; drawCats(); $('ovf').classList.add('on');
   if (!b) setTimeout(() => $('f-nome').focus(), 250);
 }
@@ -229,10 +248,21 @@ $('form').onsubmit = e => {
   let raw = $('f-val').value.replace(/[^\d,.]/g, ''); raw = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
   const v = parseFloat(raw), d = parseInt($('f-dia').value, 10);
   if (!(v >= 0) || !(d >= 1 && d <= 31)) { toast('Confira o valor e o dia (1 a 31).'); return; }
-  const b = { id: editId || ('c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)), name: $('f-nome').value.trim(), amount: Math.round(v * 100) / 100, day: d, cat: formCat, note: $('f-obs').value.trim() };
+  const old = editId ? S.bills.find(x => x.id === editId) : null, cur = ymOf(vy, vm), rec = $('f-rec').checked;
+  const b = { id: editId || ('c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)), name: $('f-nome').value.trim(), amount: Math.round(v * 100) / 100, day: d, cat: formCat, note: $('f-obs').value.trim(), rec };
+  if (rec) { const st = old ? (isRec(old) ? old.start : old.ym) : cur; if (st) b.start = st; if (old && isRec(old) && old.end) b.end = old.end; }
+  else b.ym = old && !isRec(old) ? old.ym : cur;
   if (editId) S.bills = S.bills.map(x => x.id === editId ? b : x); else S.bills.push(b);
   closeAll(); render(); gravar({ bills: S.bills }); toast(editId ? 'Conta atualizada' : 'Conta adicionada');
 };
+
+function recHint() {
+  const on = $('f-rec').checked, old = editId ? S.bills.find(x => x.id === editId) : null;
+  const ym = old && !isRec(old) ? old.ym : ymOf(vy, vm);
+  document.querySelector('label[for=f-dia]').textContent = on ? 'Vence todo dia' : 'Vence no dia';
+  $('f-rech').textContent = on ? 'Aparece todo mês, sem precisar cadastrar de novo.' : 'Aparece só em ' + nomeMes(ym) + '.';
+}
+$('f-rec').onchange = recHint;
 
 // ---------- cliques gerais ----------
 document.querySelector('.app').addEventListener('click', e => {
@@ -248,7 +278,7 @@ $('prev').onclick = () => { vm--; if (vm < 0) { vm = 11; vy--; } selDay = null; 
 $('next').onclick = () => { vm++; if (vm > 11) { vm = 0; vy++; } selDay = null; render(); };
 $('clr').onclick = () => { const prev = snap(); S.bills = []; S.paid = {}; S.sample = false; render(); gravar({ bills: [], paid: {}, sample: false }); toast('Exemplos apagados', prev); };
 $('ics').onclick = () => {
-  if (!S.bills.length) { toast('Cadastre contas primeiro.'); return; }
+  if (!S.bills.filter(aindaVale).length) { toast('Nenhuma conta futura para adicionar.'); return; }
   const blob = new Blob([ics()], { type: 'text/calendar' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'contas-do-mes.ics';
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
@@ -261,7 +291,7 @@ $('exp').onclick = async () => {
 $('impb').onclick = () => {
   let d; try { d = JSON.parse($('imp').value.trim()); } catch (e) { toast('Backup inválido.'); return; }
   if (!d || !Array.isArray(d.bills)) { toast('Backup inválido.'); return; }
-  const bills = d.bills.filter(b => b && b.name && b.day).map(b => ({ id: String(b.id || ('c' + Math.random().toString(36).slice(2))), name: String(b.name).slice(0, 80), amount: +b.amount || 0, day: Math.min(31, Math.max(1, parseInt(b.day, 10) || 1)), cat: CATS[b.cat] ? b.cat : 'Outros', note: String(b.note || '').slice(0, 200) }));
+  const bills = d.bills.filter(b => b && b.name && b.day).map(b => ({ id: String(b.id || ('c' + Math.random().toString(36).slice(2))), name: String(b.name).slice(0, 80), amount: +b.amount || 0, day: Math.min(31, Math.max(1, parseInt(b.day, 10) || 1)), cat: CATS[b.cat] ? b.cat : 'Outros', note: String(b.note || '').slice(0, 200), ...(b.rec === false && /^\d{4}-\d{2}$/.test(b.ym) ? { rec: false, ym: b.ym } : { rec: true, ...(/^\d{4}-\d{2}$/.test(b.start) ? { start: b.start } : {}), ...(/^\d{4}-\d{2}$/.test(b.end) ? { end: b.end } : {}) }) }));
   const prev = snap(); S.bills = bills; S.paid = (d.paid && typeof d.paid === 'object') ? d.paid : {}; S.sample = false;
   $('imp').value = ''; render(); gravar({ bills: S.bills, paid: S.paid, sample: false }); toast(`${bills.length} contas importadas`, prev); location.hash = 'inicio';
 };
