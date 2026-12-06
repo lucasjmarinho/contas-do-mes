@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.6.1';
+const VERSAO = '1.7.0';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -13,7 +13,7 @@ const ymOf = (y, m) => y + '-' + pad(m + 1);
 const dim = (y, m) => new Date(y, m + 1, 0).getDate();
 const hojeStr = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
 let today = new Date(); today = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-let vy = today.getFullYear(), vm = today.getMonth(), filt = 'todas', selDay = null;
+let vy = today.getFullYear(), vm = today.getMonth(), filt = 'todas', selDay = null, tipoC = 'contas';
 
 // ---------- ícones e categorias ----------
 const P = {
@@ -30,18 +30,20 @@ const P = {
   cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 11.4a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 1.9-1.4L21 7H6"/>',
   beleza: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/>',
   familia: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9.5" r="2.5"/><path d="M16 14.6a5 5 0 0 1 6 4.9"/>',
+  cofre: '<path d="M19 9.5c1.2.8 2 2 2 3.5v1.5h-1.6l-1.4 2.2V19h-2.6v-1.6h-4.8V19H8v-2.4A6.5 6.5 0 0 1 11.5 6.5h4.2l1.8-1.5v3.2z"/><circle cx="15.2" cy="11" r="1"/><path d="M3 10.5c0 1.4 1 2.5 2.4 2.6"/>',
+  entrada: '<path d="M12 19V5M5 12l7-7 7 7"/>',
   ia: '<path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>'
 };
 // Categorias: [ícone, cor do ícone, fundo]. A ordem aqui é a ordem no formulário.
 const CATS = {
   'Moradia': ['casa', '#1240e0', '#e8edff'], 'Mercado': ['cart', '#e8590c', '#ffe8d9'], 'Serviços': ['luz', '#b25e00', '#fff1d9'], 'Cartão': ['card', '#2f3a56', '#e7eaf2'],
   'Carro': ['carro', '#0f7a8a', '#dcf3f5'], 'Moto': ['moto', '#8c6d1f', '#f6efd9'], 'Saúde': ['saude', '#d92d20', '#fde6e4'], 'Beleza': ['beleza', '#c026d3', '#fae8ff'],
-  'Família': ['familia', '#2f7d4a', '#e3f4e8'], 'Assinaturas': ['play', '#c2185b', '#fce4ef'], 'IA': ['ia', '#4c6ef5', '#e7ebff'], 'Outros': ['out', '#5a6478', '#eceef3']
+  'Família': ['familia', '#2f7d4a', '#e3f4e8'], 'Assinaturas': ['play', '#c2185b', '#fce4ef'], 'IA': ['ia', '#4c6ef5', '#e7ebff'], 'Reserva': ['cofre', '#0b7285', '#d3f9f0'], 'Outros': ['out', '#5a6478', '#eceef3']
 };
 const cat = c => CATS[c] || CATS.Outros;
 // Cor forte de cada categoria, para os cartões coloridos de "Próximas contas" (texto branco legível).
 const FORTE = { 'Moradia': '#1971c2', 'Mercado': '#d9480f', 'Serviços': '#b35c00', 'Cartão': '#495057', 'Carro': '#0c8599', 'Moto': '#8c6d1f', 'Saúde': '#c92a2a',
-  'Beleza': '#9c36b5', 'Família': '#2b8a3e', 'Assinaturas': '#c2255c', 'IA': '#4263eb', 'Outros': '#5c677d' };
+  'Beleza': '#9c36b5', 'Família': '#2b8a3e', 'Assinaturas': '#c2255c', 'IA': '#4263eb', 'Reserva': '#0b7285', 'Outros': '#5c677d' };
 const forte = c => FORTE[c] || FORTE.Outros;
 const icon = c => { const [k, fg, bg] = cat(c); return `<span class="ic" style="color:${fg};background:${bg}"><svg viewBox="0 0 24 24">${P[k]}</svg></span>`; };
 const CK = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>';
@@ -55,7 +57,7 @@ const SAMPLE = [
 
 // ---------- estado ----------
 // S é compartilhado (nuvem). Preferências do aparelho ficam em PREF.
-let S = { bills: [], paid: {}, membros: {}, sample: false };
+let S = { bills: [], incomes: [], pessoas: [], paid: {}, membros: {}, sample: false };
 let PREF = { aviso: 1, tema: 'sistema', nome: '' };
 try { PREF = { ...PREF, ...JSON.parse(localStorage.getItem('contas-pref') || '{}') }; } catch (e) { }
 const savePref = () => { try { localStorage.setItem('contas-pref', JSON.stringify(PREF)); } catch (e) { } };
@@ -68,7 +70,7 @@ function carregarLocal() {
   try {
     const t = localStorage.getItem('contas-local');
     if (t) {
-      S = { membros: {}, ...JSON.parse(t) };
+      S = { membros: {}, incomes: [], pessoas: [], ...JSON.parse(t) };
       if (S.sample) {
         const ex = new Set(SAMPLE.map(b => b.id)); S.bills = (S.bills || []).filter(b => !ex.has(b.id));
         for (const ym of Object.keys(S.paid || {})) { for (const id of ex) delete S.paid[ym][id]; if (!Object.keys(S.paid[ym]).length) delete S.paid[ym]; }
@@ -77,7 +79,7 @@ function carregarLocal() {
       return;
     }
   } catch (e) { }
-  S = { bills: [], paid: {}, membros: {}, sample: false };
+  S = { bills: [], incomes: [], pessoas: [], paid: {}, membros: {}, sample: false };
 }
 const salvarLocal = () => { try { localStorage.setItem('contas-local', JSON.stringify(S)); } catch (e) { } };
 
@@ -101,6 +103,13 @@ const dueDate = (b, y, m) => new Date(y, m, Math.min(b.day, dim(y, m)));
 const isRec = b => b.rec !== false;
 const visivel = (b, ym) => isRec(b) ? ((!b.start || b.start <= ym) && (!b.from || b.from <= ym) && (!b.end || ym <= b.end)) : b.ym === ym;
 const doMes = (y, m) => { const ym = ymOf(y, m); return S.bills.filter(b => visivel(b, ym)); };
+// Entradas (salários e rendas extras) seguem a mesma regra de repetição das contas.
+const entMes = (y, m) => { const ym = ymOf(y, m); return (S.incomes || []).filter(b => visivel(b, ym)).sort((a, b) => a.day - b.day || a.name.localeCompare(b.name)); };
+const pessoas = () => (S.pessoas || []).filter(Boolean);
+// De quem é: um nome da lista de pessoas; vazio = da casa (dos dois).
+const quemDe = b => b.quem && pessoas().includes(b.quem) ? b.quem : '';
+const QMC = ['#1971c2', '#c2255c', '#2b8a3e', '#d9480f'];
+const corQuem = q => q ? QMC[Math.max(0, pessoas().indexOf(q)) % QMC.length] : '#5c677d';
 // Aritmética de meses em 'AAAA-MM'.
 const ymAdd = (ym, n) => { const [y, m] = ym.split('-').map(Number); const t = y * 12 + (m - 1) + n; return ymOf(Math.floor(t / 12), t % 12); };
 const ymDiff = (a, b) => { const [ya, ma] = a.split('-').map(Number), [yb, mb] = b.split('-').map(Number); return (yb * 12 + mb) - (ya * 12 + ma); };
@@ -130,8 +139,9 @@ function status(b) {
 // ---------- desenho ----------
 const row = b => {
   const p = isPaid(b, ymOf(vy, vm)); const [c, t] = status(b);
-  return `<div class="it${p ? ' paid' : ''}" data-open="${esc(b.id)}" role="button" tabindex="0">${icon(b.cat)}<div><div class="nm">${esc(b.name)}${isParc(b) ? `<small class="pc">${parcN(b, ymOf(vy, vm))}/${b.parc}</small>` : isRec(b) ? REC : ''}</div><span class="tag ${c}">${esc(t)}</span></div><div class="amt">${brl(b.amount)}</div><button class="ck" data-pay="${esc(b.id)}" aria-label="${p ? 'Desmarcar' : 'Marcar como paga'}: ${esc(b.name)}">${CK}</button></div>`;
+  return `<div class="it${p ? ' paid' : ''}" data-open="${esc(b.id)}" role="button" tabindex="0">${icon(b.cat)}<div><div class="nm">${esc(b.name)}${isParc(b) ? `<small class="pc">${parcN(b, ymOf(vy, vm))}/${b.parc}</small>` : isRec(b) ? REC : ''}</div><span class="tag ${c}">${esc(t)}</span>${quemDe(b) ? `<span class="qm" style="color:${corQuem(quemDe(b))}">${esc(quemDe(b))}</span>` : ''}</div><div class="amt">${brl(b.amount)}</div><button class="ck" data-pay="${esc(b.id)}" aria-label="${p ? 'Desmarcar' : 'Marcar como paga'}: ${esc(b.name)}">${CK}</button></div>`;
 };
+const rowInc = b => `<div class="it inc" data-inc="${esc(b.id)}" role="button" tabindex="0"><span class="ic" style="color:#2b8a3e;background:light-dark(#dff5e3,#16321f)"><svg viewBox="0 0 24 24">${P.entrada}</svg></span><div><div class="nm">${esc(b.name)}${isRec(b) ? REC : ''}</div><span class="tag ok">${isRec(b) ? 'Todo mês' : 'Extra'} · dia ${Math.min(b.day, dim(vy, vm))}</span>${quemDe(b) ? `<span class="qm" style="color:${corQuem(quemDe(b))}">${esc(quemDe(b))}</span>` : ''}</div><div class="amt pos">+ ${brl(b.amount)}</div></div>`;
 const sorted = () => doMes(vy, vm).sort((a, b) => a.day - b.day || a.name.localeCompare(b.name));
 
 function render() {
@@ -151,6 +161,14 @@ function render() {
   $('late').hidden = !late.length;
   $('late').textContent = late.length ? `${late.length} conta${late.length > 1 ? 's' : ''} atrasada${late.length > 1 ? 's' : ''} · ${brl(late.reduce((s, b) => s + b.amount, 0))} ›` : '';
   $('sample').hidden = !S.sample;
+  // Balanço do mês: entradas − contas, no total e por pessoa.
+  const ents = entMes(vy, vm), totE = ents.reduce((a, b) => a + b.amount, 0), sobra = totE - tot;
+  if (!ents.length) $('bal').innerHTML = bills.length ? `<button class="bal0" data-novaent>Cadastre as entradas do mês (salários e extras) para ver quanto sobra <span>+ Entrada</span></button>` : '';
+  else {
+    const grupos = [...pessoas(), ''].map(q => { const e = ents.filter(b => quemDe(b) === q).reduce((a, b) => a + b.amount, 0), c = bills.filter(b => quemDe(b) === q).reduce((a, b) => a + b.amount, 0); return { q, e, c }; }).filter(g => g.e || g.c);
+    const porPessoa = pessoas().length && grupos.length > 1 ? `<div class="bp">${grupos.map(g => `<div><span class="dot" style="background:${corQuem(g.q)}"></span><b>${g.q ? esc(g.q) : 'Da casa'}</b><small>${g.e ? 'entra ' + brl(g.e) + ' · ' : ''}contas ${brl(g.c)}</small><em class="${g.e - g.c < 0 ? 'neg' : ''}">${g.e - g.c < 0 ? '− ' : ''}${brl(Math.abs(g.e - g.c))}</em></div>`).join('')}</div>` : '';
+    $('bal').innerHTML = `<div class="bt3"><div><span>Entradas</span><b class="pos">${brl(totE)}</b></div><div><span>Contas</span><b>${brl(tot)}</b></div><div><span>${sobra < 0 ? 'Falta' : 'Sobra'}</span><b class="${sobra < 0 ? 'neg' : 'sob'}">${brl(Math.abs(sobra))}</b></div></div>${porPessoa}`;
+  }
   // Destaque: contas que vencem hoje ou amanhã (só no mês atual).
   const atual = vy === today.getFullYear() && vm === today.getMonth();
   const dd = b => Math.round((dueDate(b, vy, vm) - today) / 864e5);
@@ -162,7 +180,7 @@ function render() {
   $('upt').hidden = !bills.length; $('cath').hidden = $('catb').hidden = !bills.length;
   $('up').innerHTML = !bills.length ? '<div class="empty">Nenhuma conta ainda.<br>Toque no + para adicionar.</div>'
     : !no ? '<div class="ok"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M7 12.5l3.2 3.2L17 9"/></svg>Tudo pago neste mês. Bom trabalho!</div>'
-    : resto.map(b => { const [c, t] = quando(b); return `<div class="pc" style="background:${forte(b.cat)}" data-open="${esc(b.id)}" role="button" tabindex="0"><div class="pi"><svg viewBox="0 0 24 24">${P[cat(b.cat)[0]]}</svg><button class="pk" data-pay="${esc(b.id)}" aria-label="Marcar como paga: ${esc(b.name)}">${CK}</button></div><div><div class="pn">${esc(b.name)}</div><span class="ps ${c}">${esc(t)}</span></div><b class="pv">${brl(b.amount)}</b></div>`; }).join('');
+    : resto.map(b => { const [c, t] = quando(b); return `<div class="pc" style="background:${forte(b.cat)}" data-open="${esc(b.id)}" role="button" tabindex="0"><div class="pi"><svg viewBox="0 0 24 24">${P[cat(b.cat)[0]]}</svg><button class="pk" data-pay="${esc(b.id)}" aria-label="Marcar como paga: ${esc(b.name)}">${CK}</button></div><div><div class="pn">${esc(b.name)}</div><span class="ps ${c}">${esc(t)}</span>${quemDe(b) ? `<div class="pq">${esc(quemDe(b))}</div>` : ''}</div><b class="pv">${brl(b.amount)}</b></div>`; }).join('');
   if (bills.length && no && !resto.length) $('upt').hidden = true;
   // Pagas: com a inicial de quem pagou.
   $('pgt').hidden = $('pg').hidden = !paidL.length;
@@ -176,6 +194,11 @@ function render() {
   const cs = Object.entries(cm).sort((a, b) => b[1] - a[1]);
   $('stk').innerHTML = cs.map(([k, v]) => `<i style="flex:${v};background:${cat(k)[1]}"></i>`).join('') || '<i style="flex:1;background:var(--line)"></i>';
   $('lg').innerHTML = cs.map(([k, v]) => `<div><i style="background:${cat(k)[1]}"></i><span>${esc(k)}</span><em>${Math.round(v / tot * 100)}%</em><b>${brl(v)}</b></div>`).join('') || '<div class="sub">Sem dados.</div>';
+  $('ent').innerHTML = ents.length ? ents.map(rowInc).join('') : '<div class="empty">Nenhuma entrada neste mês.<br>Toque no + para adicionar salário ou renda extra.</div>';
+  $('entot').innerHTML = ents.length ? `Total de entradas em ${MES[vm]}: <b>${brl(totE)}</b>` : '';
+  for (const x of document.querySelectorAll('[data-tc]')) x.setAttribute('aria-pressed', x.dataset.tc === tipoC);
+  $('vc-entradas').hidden = tipoC !== 'entradas'; $('vc-contas').hidden = tipoC === 'entradas';
+  if (document.activeElement !== $('f-pessoas')) $('f-pessoas').value = pessoas().join(', ');
   const fl = bills.filter(b => filt === 'todas' || (filt === 'pagas') === isPaid(b, ym));
   $('all').innerHTML = fl.length ? fl.map(row).join('') : '<div class="empty">Nada por aqui.</div>';
   const first = new Date(vy, vm, 1).getDay(), n = dim(vy, vm);
@@ -252,8 +275,8 @@ function ics() {
 // ---------- aviso rápido ----------
 let tt;
 function toast(m, undo) { $('tmsg').textContent = m; $('undo').hidden = !undo; undoState = undo || null; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 4500); }
-$('undo').onclick = () => { if (undoState) { S.bills = undoState.bills; S.paid = undoState.paid; S.sample = undoState.sample; undoState = null; render(); gravar({ bills: S.bills, paid: S.paid, sample: S.sample }); } $('toast').classList.remove('on'); };
-const snap = () => clone({ bills: S.bills, paid: S.paid, sample: S.sample });
+$('undo').onclick = () => { if (undoState) { S.bills = undoState.bills; S.incomes = undoState.incomes; S.paid = undoState.paid; S.sample = undoState.sample; undoState = null; render(); gravar({ bills: S.bills, incomes: S.incomes, paid: S.paid, sample: S.sample }); } $('toast').classList.remove('on'); };
+const snap = () => clone({ bills: S.bills, incomes: S.incomes || [], paid: S.paid, sample: S.sample });
 
 function togglePay(id) {
   const ym = ymOf(vy, vm); S.paid[ym] = S.paid[ym] || {};
@@ -291,7 +314,7 @@ function openDet(id) {
   const p = isPaid(b, ymOf(vy, vm)); const [c, t] = status(b);
   $('det').innerHTML = `<div class="grab"></div><div class="dh">${icon(b.cat)}<div><div class="nm" style="font-size:18px">${esc(b.name)}</div><span class="tag ${c}">${esc(t)}</span></div></div>
   <div class="dv">${brl(b.amount)}</div>
-  <div class="kv"><div><span>Repetição</span><b>${repTxt(b)}</b></div>${isParc(b) ? `<div><span>Neste mês</span><b>Parcela ${parcN(b, ymOf(vy, vm))} de ${b.parc}</b></div><div><span>Faltam pagar</span><b>${faltam(b)}</b></div>` : ''}<div><span>Vence</span><b>${isRec(b) ? 'todo dia ' + b.day : 'dia ' + b.day}</b></div><div><span>Categoria</span><b>${esc(b.cat)}</b></div><div><span>Vencimento</span><b>${dueDate(b, vy, vm).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'long' })}</b></div>${b.note ? `<div><span>Obs.</span><b>${esc(b.note)}</b></div>` : ''}</div>
+  <div class="kv"><div><span>Repetição</span><b>${repTxt(b)}</b></div>${isParc(b) ? `<div><span>Neste mês</span><b>Parcela ${parcN(b, ymOf(vy, vm))} de ${b.parc}</b></div><div><span>Faltam pagar</span><b>${faltam(b)}</b></div>` : ''}<div><span>Vence</span><b>${isRec(b) ? 'todo dia ' + b.day : 'dia ' + b.day}</b></div><div><span>Categoria</span><b>${esc(b.cat)}</b></div>${pessoas().length ? `<div><span>De quem</span><b>${esc(quemDe(b) || 'Da casa (dos dois)')}</b></div>` : ''}<div><span>Vencimento</span><b>${dueDate(b, vy, vm).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'long' })}</b></div>${b.note ? `<div><span>Obs.</span><b>${esc(b.note)}</b></div>` : ''}</div>
   <button class="bt p" data-act="pay">${p ? 'Desmarcar pagamento' : 'Marcar como paga'}</button>
   <button class="bt s" data-act="edit">Editar</button>
   <a class="bt s" style="text-decoration:none" href="${esc(gcal(b))}" target="_blank" rel="noopener">Adicionar ao Google Agenda</a>
@@ -299,9 +322,29 @@ function openDet(id) {
   <button class="bt d" data-act="del">${isRec(b) ? 'Excluir de todos os meses' : 'Excluir conta'}</button>`;
   $('det').dataset.id = id; $('ovd').classList.add('on');
 }
+function openInc(id) {
+  const b = (S.incomes || []).find(x => x.id === id); if (!b) return;
+  $('det').innerHTML = `<div class="grab"></div><div class="dh"><span class="ic" style="color:#2b8a3e;background:light-dark(#dff5e3,#16321f)"><svg viewBox="0 0 24 24">${P.entrada}</svg></span><div><div class="nm" style="font-size:18px">${esc(b.name)}</div><span class="tag ok">${isRec(b) ? 'Entrada todo mês' : 'Entrada extra'}</span></div></div>
+  <div class="dv pos">+ ${brl(b.amount)}</div>
+  <div class="kv"><div><span>Repetição</span><b>${repTxt(b)}</b></div><div><span>Recebe</span><b>${isRec(b) ? 'todo dia ' + b.day : 'dia ' + b.day}</b></div>${pessoas().length ? `<div><span>De quem</span><b>${esc(quemDe(b) || 'Da casa (dos dois)')}</b></div>` : ''}${b.note ? `<div><span>Obs.</span><b>${esc(b.note)}</b></div>` : ''}</div>
+  <button class="bt p" data-act="iedit">Editar</button>
+  ${isRec(b) ? '<button class="bt d" data-act="istop">Parar de repetir a partir deste mês</button>' : ''}
+  <button class="bt d" data-act="idel">${isRec(b) ? 'Excluir de todos os meses' : 'Excluir entrada'}</button>`;
+  $('det').dataset.id = id; $('ovd').classList.add('on');
+}
 $('det').onclick = e => {
   const a = e.target.closest('[data-act]'); if (!a) return; e.stopPropagation(); const id = $('det').dataset.id;
   if (a.dataset.act === 'pay') { closeAll(); togglePay(id); }
+  if (a.dataset.act === 'iedit') { closeAll(); openForm(S.incomes.find(x => x.id === id), 'entrada'); }
+  if (a.dataset.act === 'istop') {
+    const prev = snap(), b = S.incomes.find(x => x.id === id), end = prevYm(vy, vm);
+    S.incomes = (b.start && end < b.start) ? S.incomes.filter(x => x.id !== id) : S.incomes.map(x => x.id === id ? { ...x, end } : x);
+    closeAll(); render(); gravar({ incomes: S.incomes }); toast(`“${b.name}” não repete mais a partir de ${MES[vm]}`, prev);
+  }
+  if (a.dataset.act === 'idel') {
+    const prev = snap(), b = S.incomes.find(x => x.id === id);
+    S.incomes = S.incomes.filter(x => x.id !== id); closeAll(); render(); gravar({ incomes: S.incomes }); toast(`“${b.name}” excluída`, prev);
+  }
   if (a.dataset.act === 'edit') { closeAll(); openForm(S.bills.find(x => x.id === id)); }
   if (a.dataset.act === 'stop') {
     const prev = snap(), b = S.bills.find(x => x.id === id), end = prevYm(vy, vm);
@@ -317,45 +360,66 @@ $('det').onclick = e => {
 // ---------- formulário ----------
 function drawCats() { $('cg').innerHTML = Object.keys(CATS).map(c => `<button type="button" data-cat="${c}" aria-pressed="${c === formCat}">${icon(c)}${c}</button>`).join(''); }
 $('cg').onclick = e => { const b = e.target.closest('[data-cat]'); if (b) { e.stopPropagation(); formCat = b.dataset.cat; drawCats(); } };
-function openForm(b) {
-  editId = b ? b.id : null; $('ft').textContent = b ? 'Editar conta' : 'Nova conta';
+let formTipo = 'conta', formQuem = '';
+function drawQuem() {
+  const ps = pessoas(); $('f-quemw').hidden = !ps.length;
+  $('f-quem').innerHTML = [...ps, ''].map(q => `<button type="button" data-quem="${esc(q)}" aria-pressed="${q === formQuem}">${q ? esc(q) : 'Da casa'}</button>`).join('');
+}
+$('f-quem').onclick = e => { const b = e.target.closest('[data-quem]'); if (b) { e.stopPropagation(); formQuem = b.dataset.quem; drawQuem(); } };
+function setTipo(t) {
+  formTipo = t; const ent = t === 'entrada';
+  for (const x of document.querySelectorAll('[data-ftipo]')) x.setAttribute('aria-pressed', x.dataset.ftipo === t);
+  $('ft').textContent = (editId ? 'Editar ' : 'Nova ') + (ent ? 'entrada' : 'conta');
+  $('f-catw').hidden = ent; document.querySelector('[data-mode=parc]').hidden = ent;
+  if (ent && formMode === 'parc') formMode = 'mensal';
+  $('f-quemt').textContent = ent ? 'De quem é a entrada' : 'De quem é a conta';
+  $('f-nome').placeholder = ent ? 'Ex.: Salário, Freela, Aluguel recebido' : 'Ex.: Conta de luz';
+  recHint();
+}
+$('f-tipo').onclick = e => { const b = e.target.closest('[data-ftipo]'); if (b && !editId) { e.stopPropagation(); setTipo(b.dataset.ftipo); } };
+function openForm(b, tipo) {
+  editId = b ? b.id : null; $('f-tipo').hidden = !!b;
   $('f-nome').value = b ? b.name : ''; $('f-val').value = b ? b.amount.toFixed(2).replace('.', ',') : ''; $('f-dia').value = b ? b.day : ''; $('f-obs').value = b ? b.note : '';
-  formMode = !b ? 'unica' : isParc(b) ? 'parc' : isRec(b) ? 'mensal' : 'unica';
+  formMode = !b ? (tipo === 'entrada' ? 'mensal' : 'unica') : isParc(b) ? 'parc' : isRec(b) ? 'mensal' : 'unica';
   $('f-pn').value = b && isParc(b) ? b.parc : ''; $('f-pk').value = b && isParc(b) ? Math.max(1, Math.min(b.parc, parcN(b, ymOf(vy, vm)))) : 1;
   recHint();
-  formCat = b ? (CATS[b.cat] ? b.cat : 'Outros') : 'Moradia'; drawCats(); $('ovf').classList.add('on');
+  formCat = b && b.cat ? (CATS[b.cat] ? b.cat : 'Outros') : 'Moradia'; drawCats();
+  formQuem = b ? quemDe(b) : ''; drawQuem(); setTipo(tipo || 'conta'); $('ovf').classList.add('on');
   if (!b) setTimeout(() => $('f-nome').focus(), 250);
 }
 const closeAll = () => { $('ovf').classList.remove('on'); $('ovd').classList.remove('on'); };
 for (const o of [$('ovf'), $('ovd')]) o.addEventListener('click', e => { if (e.target === o) closeAll(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); if (e.key === 'Enter' && e.target.matches('[data-open]')) openDet(e.target.dataset.open); });
-$('cancel').onclick = closeAll; $('add').onclick = () => openForm(null);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); if (e.key === 'Enter' && e.target.matches('[data-open]')) openDet(e.target.dataset.open); if (e.key === 'Enter' && e.target.matches('[data-inc]')) openInc(e.target.dataset.inc); });
+$('cancel').onclick = closeAll; $('add').onclick = () => openForm(null, location.hash === '#contas' && tipoC === 'entradas' ? 'entrada' : 'conta');
 $('form').onsubmit = e => {
   e.preventDefault();
   let raw = $('f-val').value.replace(/[^\d,.]/g, ''); raw = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
   const v = parseFloat(raw), d = parseInt($('f-dia').value, 10);
   if (!(v >= 0) || !(d >= 1 && d <= 31)) { toast('Confira o valor e o dia (1 a 31).'); return; }
-  const old = editId ? S.bills.find(x => x.id === editId) : null, cur = ymOf(vy, vm), rec = formMode !== 'unica';
+  const ent = formTipo === 'entrada', lista = ent ? (S.incomes = S.incomes || []) : S.bills;
+  const old = editId ? lista.find(x => x.id === editId) : null, cur = ymOf(vy, vm), rec = formMode !== 'unica';
   let pn = 0, pk = 1;
   if (formMode === 'parc') {
     pn = parseInt($('f-pn').value, 10); pk = parseInt($('f-pk').value, 10) || 1;
     if (!(pn >= 2 && pn <= 120) || !(pk >= 1 && pk <= pn)) { toast('Confira as parcelas (2 a 120).'); return; }
   }
-  const b = { id: editId || ('c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)), name: $('f-nome').value.trim(), amount: Math.round(v * 100) / 100, day: d, cat: formCat, note: $('f-obs').value.trim(), rec };
+  const b = { id: editId || ('c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)), name: $('f-nome').value.trim(), amount: Math.round(v * 100) / 100, day: d, cat: formCat, note: $('f-obs').value.trim(), rec, quem: formQuem };
+  if (ent) delete b.cat;
   // parc: total de parcelas; start: mês da parcela 1; from: mês em que entrou no app (parcelas antes disso já estavam pagas).
   if (formMode === 'parc') { b.parc = pn; b.start = ymAdd(cur, -(pk - 1)); b.end = ymAdd(b.start, pn - 1); const fr = old && isParc(old) && old.from ? old.from : cur; if (fr > b.start) b.from = fr < b.end ? fr : b.end; }
   else if (rec) { const st = old ? (isRec(old) ? old.start : old.ym) : cur; if (st) b.start = st; if (old && isRec(old) && !isParc(old) && old.end) b.end = old.end; }
   else b.ym = old && !isRec(old) ? old.ym : cur;
+  if (ent) { if (editId) S.incomes = S.incomes.map(x => x.id === editId ? b : x); else S.incomes.push(b); closeAll(); render(); gravar({ incomes: S.incomes }); toast(editId ? 'Entrada atualizada' : 'Entrada adicionada'); return; }
   if (editId) S.bills = S.bills.map(x => x.id === editId ? b : x); else S.bills.push(b);
   closeAll(); render(); gravar({ bills: S.bills }); toast(editId ? 'Conta atualizada' : 'Conta adicionada');
 };
 
 let formMode = 'unica';   // 'unica' | 'mensal' | 'parc'
 function recHint() {
-  const old = editId ? S.bills.find(x => x.id === editId) : null, cur = ymOf(vy, vm);
+  const old = editId ? (formTipo === 'entrada' ? (S.incomes || []) : S.bills).find(x => x.id === editId) : null, cur = ymOf(vy, vm);
   for (const x of document.querySelectorAll('[data-mode]')) x.setAttribute('aria-pressed', x.dataset.mode === formMode);
   $('f-parc').hidden = formMode !== 'parc';
-  document.querySelector('label[for=f-dia]').textContent = formMode === 'unica' ? 'Vence no dia' : 'Vence todo dia';
+  document.querySelector('label[for=f-dia]').textContent = formTipo === 'entrada' ? (formMode === 'unica' ? 'Recebe no dia' : 'Recebe todo dia') : (formMode === 'unica' ? 'Vence no dia' : 'Vence todo dia');
   let t;
   if (formMode === 'unica') t = 'Aparece só em ' + nomeMes(old && !isRec(old) ? old.ym : cur) + '.';
   else if (formMode === 'mensal') t = 'Aparece todo mês, sem prazo para acabar.';
@@ -375,6 +439,9 @@ for (const id of ['f-pn', 'f-pk', 'f-val']) $(id).addEventListener('input', recH
 document.querySelector('.app').addEventListener('click', e => {
   const p = e.target.closest('[data-pay]'); if (p) { togglePay(p.dataset.pay); return; }
   const o = e.target.closest('[data-open]'); if (o) { openDet(o.dataset.open); return; }
+  const ic = e.target.closest('[data-inc]'); if (ic) { openInc(ic.dataset.inc); return; }
+  if (e.target.closest('[data-novaent]')) { openForm(null, 'entrada'); return; }
+  const tc = e.target.closest('[data-tc]'); if (tc) { tipoC = tc.dataset.tc; render(); return; }
   const d = e.target.closest('[data-day]'); if (d) { const n = +d.dataset.day; selDay = selDay === n ? null : n; render(); return; }
   const a = e.target.closest('[data-av]'); if (a) { PREF.aviso = +a.dataset.av; savePref(); render(); return; }
   const f = e.target.closest('[data-f]'); if (f) setFilt(f.dataset.f);
@@ -392,16 +459,42 @@ $('ics').onclick = () => {
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 };
 $('exp').onclick = async () => {
-  const txt = JSON.stringify({ app: 'contas-do-mes', bills: S.bills, paid: S.paid });
+  const txt = JSON.stringify({ app: 'contas-do-mes', bills: S.bills, incomes: S.incomes || [], pessoas: S.pessoas || [], paid: S.paid });
   try { await navigator.clipboard.writeText(txt); toast('Backup copiado. Guarde nas Notas, por exemplo.'); }
   catch (e) { $('imp').value = txt; toast('Copie o texto que apareceu na caixa.'); }
 };
+// Importar: um backup completo substitui tudo; com "modo": "adicionar" só acrescenta (sem repetir ids).
+const ymOk = v => /^\d{4}-\d{2}$/.test(v);
+function limpa(b, conta) {
+  const r = { id: String(b.id || ('c' + Math.random().toString(36).slice(2))), name: String(b.name).slice(0, 80), amount: Math.round((+b.amount || 0) * 100) / 100, day: Math.min(31, Math.max(1, parseInt(b.day, 10) || 1)), note: String(b.note || '').slice(0, 200), quem: String(b.quem || '').slice(0, 30) };
+  if (conta) r.cat = CATS[b.cat] ? b.cat : 'Outros';
+  if (b.rec === false && ymOk(b.ym)) return { ...r, rec: false, ym: b.ym };
+  return { ...r, rec: true, ...(conta && b.parc > 0 && ymOk(b.start) ? { parc: Math.min(120, parseInt(b.parc, 10)) } : {}), ...(ymOk(b.from) ? { from: b.from } : {}), ...(ymOk(b.start) ? { start: b.start } : {}), ...(ymOk(b.end) ? { end: b.end } : {}) };
+}
 $('impb').onclick = () => {
-  let d; try { d = JSON.parse($('imp').value.trim()); } catch (e) { toast('Backup inválido.'); return; }
-  if (!d || !Array.isArray(d.bills)) { toast('Backup inválido.'); return; }
-  const bills = d.bills.filter(b => b && b.name && b.day).map(b => ({ id: String(b.id || ('c' + Math.random().toString(36).slice(2))), name: String(b.name).slice(0, 80), amount: +b.amount || 0, day: Math.min(31, Math.max(1, parseInt(b.day, 10) || 1)), cat: CATS[b.cat] ? b.cat : 'Outros', note: String(b.note || '').slice(0, 200), ...(b.rec === false && /^\d{4}-\d{2}$/.test(b.ym) ? { rec: false, ym: b.ym } : { rec: true, ...(b.parc > 0 && /^\d{4}-\d{2}$/.test(b.start) ? { parc: Math.min(120, parseInt(b.parc, 10)) } : {}), ...(/^\d{4}-\d{2}$/.test(b.from) ? { from: b.from } : {}), ...(/^\d{4}-\d{2}$/.test(b.start) ? { start: b.start } : {}), ...(/^\d{4}-\d{2}$/.test(b.end) ? { end: b.end } : {}) }) }));
-  const prev = snap(); S.bills = bills; S.paid = (d.paid && typeof d.paid === 'object') ? d.paid : {}; S.sample = false;
-  $('imp').value = ''; render(); gravar({ bills: S.bills, paid: S.paid, sample: false }); toast(`${bills.length} contas importadas`, prev); location.hash = 'inicio';
+  let d; try { d = JSON.parse($('imp').value.trim()); } catch (e) { toast('Texto inválido.'); return; }
+  if (!d || !Array.isArray(d.bills)) { toast('Texto inválido.'); return; }
+  const bills = d.bills.filter(b => b && b.name && b.day).map(b => limpa(b, true));
+  const incs = (Array.isArray(d.incomes) ? d.incomes : []).filter(b => b && b.name && b.day).map(b => limpa(b, false));
+  const ps = Array.isArray(d.pessoas) ? d.pessoas.map(x => String(x).trim().slice(0, 30)).filter(Boolean).slice(0, 6) : null;
+  const prev = snap();
+  if (d.modo === 'adicionar') {
+    const ib = new Set(S.bills.map(b => b.id)), ii = new Set((S.incomes || []).map(b => b.id));
+    const nb = bills.filter(b => !ib.has(b.id)), ni = incs.filter(b => !ii.has(b.id));
+    S.bills = [...S.bills, ...nb]; S.incomes = [...(S.incomes || []), ...ni]; S.sample = false;
+    const campos = { bills: S.bills, incomes: S.incomes, sample: false };
+    if (ps && !pessoas().length) { S.pessoas = ps; campos.pessoas = ps; }
+    $('imp').value = ''; render(); gravar(campos);
+    toast(`${nb.length} contas e ${ni.length} entradas adicionadas`, prev); location.hash = 'inicio'; return;
+  }
+  S.bills = bills; S.incomes = incs; S.paid = (d.paid && typeof d.paid === 'object') ? d.paid : {}; S.sample = false;
+  const campos = { bills: S.bills, incomes: S.incomes, paid: S.paid, sample: false };
+  if (ps) { S.pessoas = ps; campos.pessoas = ps; }
+  $('imp').value = ''; render(); gravar(campos); toast(`${bills.length} contas importadas`, prev); location.hash = 'inicio';
+};
+$('f-pessoas').onchange = () => {
+  const ps = [...new Set($('f-pessoas').value.split(',').map(x => x.trim().slice(0, 30)).filter(Boolean))].slice(0, 6);
+  S.pessoas = ps; render(); gravar({ pessoas: ps }); toast('Pessoas atualizadas');
 };
 let nomeT;
 $('f-meunome').oninput = () => {
@@ -451,21 +544,21 @@ async function iniciarNuvem() {
   let parar = null;
   a.onAuthStateChanged(auth, user => {
     if (parar) { parar(); parar = null; }
-    if (!user) { uid = null; S = { bills: [], paid: {}, membros: {}, sample: false }; render(); $('login').hidden = false; $('sync').textContent = 'Desconectado'; return; }
+    if (!user) { uid = null; S = { bills: [], incomes: [], pessoas: [], paid: {}, membros: {}, sample: false }; render(); $('login').hidden = false; $('sync').textContent = 'Desconectado'; return; }
     uid = user.uid; $('login').hidden = true; $('sync').textContent = 'Carregando contas…';
     let criado = false;
     parar = fs.onSnapshot(ref, { includeMetadataChanges: true }, sn => {
       if (!sn.exists()) {
         if (sn.metadata.fromCache || criado) return; criado = true;
         // Primeira vez na nuvem: leva as contas que já estavam salvas neste aparelho (se não forem só exemplos).
-        let ini = { bills: [], paid: {}, membros: {}, sample: false };
-        try { const l = JSON.parse(localStorage.getItem('contas-local') || 'null'); if (l && !l.sample && Array.isArray(l.bills) && l.bills.length) ini = { ...ini, bills: l.bills, paid: l.paid || {} }; } catch (e) { }
+        let ini = { bills: [], incomes: [], pessoas: [], paid: {}, membros: {}, sample: false };
+        try { const l = JSON.parse(localStorage.getItem('contas-local') || 'null'); if (l && !l.sample && Array.isArray(l.bills) && (l.bills.length || (l.incomes || []).length)) ini = { ...ini, bills: l.bills, paid: l.paid || {}, incomes: l.incomes || [], pessoas: l.pessoas || [] }; } catch (e) { }
         if (PREF.nome) ini.membros = { [uid]: PREF.nome };
         fs.setDoc(ref, ini, { merge: true }).then(() => { if (ini.bills.length) toast(`${ini.bills.length} contas deste aparelho foram para a nuvem`); }).catch(() => toast('Sem permissão. Confira as regras do Firebase.'));
         return;
       }
       const d = sn.data();
-      S = { bills: Array.isArray(d.bills) ? d.bills : [], paid: d.paid || {}, membros: d.membros || {}, sample: !!d.sample };
+      S = { bills: Array.isArray(d.bills) ? d.bills : [], incomes: Array.isArray(d.incomes) ? d.incomes : [], pessoas: Array.isArray(d.pessoas) ? d.pessoas : [], paid: d.paid || {}, membros: d.membros || {}, sample: !!d.sample };
       // Nome escolhido no modo local vira o nome desta pessoa na nuvem, se ainda não tiver um.
       if (PREF.nome && !(S.membros && S.membros[uid]) && !sn.metadata.fromCache) { S.membros = { ...S.membros, [uid]: PREF.nome }; F.updateDoc(ref, new F.FieldPath('membros', uid), PREF.nome).catch(() => { }); }
       render();

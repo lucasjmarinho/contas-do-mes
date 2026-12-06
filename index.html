@@ -44,6 +44,7 @@ var hh = new Date().getHours(); if (hh >= 18 || hh < 5) document.documentElement
     </div>
     <button class="alert" id="late" hidden></button>
     <div class="sample" id="sample" hidden><span>Estas são contas de exemplo.</span><button id="clr">Apagar exemplos</button></div>
+    <div class="bal" id="bal"></div>
     <div id="hoje"></div>
     <h2 id="upt">Próximas contas <a href="#contas">Ver todas</a></h2>
     <div class="pcs" id="up"></div>
@@ -54,8 +55,12 @@ var hh = new Date().getHours(); if (hh >= 18 || hh < 5) document.documentElement
   </section>
 
   <section id="v-contas" hidden>
+    <div class="seg tipo" id="tipoc" role="group" aria-label="Ver"><button data-tc="contas" aria-pressed="true">Contas a pagar</button><button data-tc="entradas" aria-pressed="false">Entradas</button></div>
+    <div id="vc-entradas" hidden><div class="entot" id="entot"></div><div class="list" id="ent"></div></div>
+    <div id="vc-contas">
     <div class="seg" role="group" aria-label="Filtro"><button data-f="todas" aria-pressed="true">Todas</button><button data-f="apagar" aria-pressed="false">A pagar</button><button data-f="pagas" aria-pressed="false">Pagas</button></div>
     <div class="list" id="all"></div>
+    </div>
   </section>
 
   <section id="v-calendario" hidden>
@@ -69,6 +74,11 @@ var hh = new Date().getHours(); if (hh >= 18 || hh < 5) document.documentElement
       <div class="who"><span class="av" id="av">?</span><div><b id="who">Este aparelho</b><div class="sub" id="whoe"></div></div></div>
       <label for="f-meunome">Seu nome no app</label><input id="f-meunome" placeholder="Ex.: Lucas" autocomplete="given-name">
       <button class="bt s" id="sair">Sair da conta</button>
+    </div>
+    <div class="set">
+      <h2 style="margin-top:0">Pessoas da casa</h2>
+      <p>Usado para separar de quem é cada conta e cada entrada. Separe os nomes por vírgula.</p>
+      <label for="f-pessoas" style="margin-top:0">Nomes</label><input id="f-pessoas" placeholder="Ex.: Thamires, Lucas" autocomplete="off">
     </div>
     <div class="set" id="nosync" hidden>
       <span class="badge">Modo local</span>
@@ -111,12 +121,14 @@ var hh = new Date().getHours(); if (hh >= 18 || hh < 5) document.documentElement
   <form class="sh" id="form">
     <div class="grab"></div>
     <h1 id="ft" style="font-size:22px">Nova conta</h1>
+    <div class="seg" id="f-tipo" role="group" aria-label="Tipo" style="margin:12px 0 0"><button type="button" data-ftipo="conta" aria-pressed="true">Conta a pagar</button><button type="button" data-ftipo="entrada" aria-pressed="false">Entrada</button></div>
     <label for="f-nome">Nome</label><input id="f-nome" required placeholder="Ex.: Conta de luz" autocomplete="off">
     <div class="fr">
       <div><label for="f-val">Valor</label><input id="f-val" inputmode="decimal" required placeholder="R$ 0,00" autocomplete="off"></div>
       <div><label for="f-dia">Vence todo dia</label><input id="f-dia" type="number" inputmode="numeric" min="1" max="31" required placeholder="10"></div>
     </div>
-    <span class="lbl">Categoria</span><div class="cg" id="cg"></div>
+    <div id="f-catw"><span class="lbl">Categoria</span><div class="cg" id="cg"></div></div>
+    <div id="f-quemw"><span class="lbl" id="f-quemt">De quem é</span><div class="opts" id="f-quem" style="margin-top:6px"></div></div>
     <span class="lbl">Repetição</span>
     <div class="seg" id="f-modo" role="group" aria-label="Repetição" style="margin:6px 0 0"><button type="button" data-mode="unica" aria-pressed="true">Só este mês</button><button type="button" data-mode="mensal" aria-pressed="false">Todo mês</button><button type="button" data-mode="parc" aria-pressed="false">Parcelado</button></div>
     <div class="fr" id="f-parc" hidden>

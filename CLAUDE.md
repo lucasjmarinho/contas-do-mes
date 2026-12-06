@@ -23,12 +23,14 @@ a partir da branch `main` (raiz). Não há etapa de build: os arquivos são serv
 
 ## Modelo de dados (casas/{CASA})
 ```
-bills:   [{ id, name, amount, day (1–31), cat, note, rec, start?, end?, ym?, parc?, from? }]
+bills:   [{ id, name, amount, day (1–31), cat, note, quem?, rec, start?, end?, ym?, parc?, from? }]
          // rec !== false: repete todo mês de start até end (AAAA-MM, opcionais; sem rec = recorrente)
          // rec === false: conta avulsa, aparece só no mês ym
          // parc: parcelado em N vezes (start = mês da parcela 1, end = start+N-1);
          //   from: mês em que a conta entrou no app — parcelas anteriores não aparecem
 paid:    { "AAAA-MM": { <billId>: { d: "AAAA-MM-DD", by: <uid> } } }
+incomes: [{ id, name, amount, day, note, quem?, rec, start?, end?, ym? }]   // entradas (salário, extra); mesma regra de repetição
+pessoas: ["Nome", …]   // pessoas da casa (Ajustes); quem = um desses nomes, vazio = da casa (dos dois)
 membros: { <uid>: "Nome" }
 sample:  boolean (contas de exemplo)
 ```
@@ -36,6 +38,9 @@ Pagamentos são gravados campo a campo (`FieldPath('paid', ym, id)`) para duas p
 atropelarem; edições de contas regravam o array `bills`. A antecedência do lembrete é
 preferência de cada aparelho (`localStorage` `contas-pref`), assim como o tema (`tema`: sistema/claro/escuro,
 aplicado via `data-theme` no `<html>`; um script no `<head>` aplica antes de desenhar).
+
+Importar (Ajustes): backup completo substitui tudo; JSON com `"modo": "adicionar"` só acrescenta contas/entradas
+com ids novos (usado para cadastrar contas em lote sem colocar dados pessoais no repositório público).
 
 ## Lembretes
 O app não envia notificações próprias. Gera um `.ics` com eventos mensais (RRULE) e alarmes
