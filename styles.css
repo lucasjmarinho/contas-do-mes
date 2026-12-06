@@ -180,3 +180,36 @@ textarea{font:13px/1.4 ui-monospace,monospace;width:100%;min-height:110px;paddin
 .dv.pos{color:light-dark(#2b8a3e,#69db7c)}
 .it.inc{grid-template-columns:44px minmax(0,1fr) auto}.amt.pos{font-weight:700}
 #f-quem button{min-height:40px}
+/* animações suaves */
+@keyframes sobe{from{transform:translateY(46px);opacity:0}to{transform:none;opacity:1}}
+@keyframes desce{from{transform:translate(18px,-50px) rotate(-25deg);opacity:0}to{transform:none;opacity:1}}
+@keyframes gira{to{transform:rotate(360deg)}}
+@keyframes boia{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes pisca{0%,100%{opacity:1}50%{opacity:.25}}
+@keyframes cai2{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}
+@keyframes surge{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+@keyframes sai{to{transform:scale(.85);opacity:0}}
+@keyframes toastin{from{transform:translate(-50%,16px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+.hero .sol,.hero .lua{transform-box:fill-box;transform-origin:center}
+.hero .raios{transform-box:fill-box;transform-origin:center;animation:gira 40s linear infinite}
+.hero .lua{animation:boia 6s ease-in-out infinite}
+.hero .estrelas>*{animation:pisca 3.2s ease-in-out infinite}
+.hero .estrelas>*:nth-child(2n){animation-delay:1.1s}.hero .estrelas>*:nth-child(3n){animation-delay:2s}
+.hero.anima .sol{animation:sobe 1.1s cubic-bezier(.2,.8,.2,1) both}
+.hero.anima .lua{animation:desce 1.2s cubic-bezier(.2,.8,.2,1) both,boia 6s ease-in-out 1.2s infinite}
+.hero.anima .cf{transform-box:fill-box;animation:cai2 .9s cubic-bezier(.2,.8,.2,1) both}
+.hero.anima .cf:nth-of-type(2){animation-delay:.15s}.hero.anima .cf:nth-of-type(3){animation-delay:.3s}
+.hero.anima .estrelas>*{animation:surge .8s ease both,pisca 3.2s ease-in-out 1s infinite}
+.hero.anima .htop,.hero.anima .l,.hero.anima .big,.hero.anima .bar,.hero.anima .frase,.hero.anima .totl{animation:surge .6s cubic-bezier(.2,.8,.2,1) both}
+.hero.anima .l{animation-delay:.05s}.hero.anima .big{animation-delay:.1s}.hero.anima .bar{animation-delay:.15s}.hero.anima .frase,.hero.anima .totl{animation-delay:.2s}
+section.entra{animation:surge .35s cubic-bezier(.2,.8,.2,1) both}
+section.entra .pc,section.entra .it,section.entra .pg,section.entra .hj,section.entra .bal,section.entra .set,section.entra .cats{animation:surge .45s cubic-bezier(.2,.8,.2,1) both}
+section.entra :is(.pc,.it,.pg,.set):nth-child(2){animation-delay:.04s}section.entra :is(.pc,.it,.pg,.set):nth-child(3){animation-delay:.08s}
+section.entra :is(.pc,.it,.pg,.set):nth-child(4){animation-delay:.12s}section.entra :is(.pc,.it,.pg,.set):nth-child(5){animation-delay:.16s}
+section.entra :is(.pc,.it,.pg,.set):nth-child(6){animation-delay:.2s}section.entra :is(.pc,.it,.pg,.set):nth-child(n+7){animation-delay:.24s}
+.sai{animation:sai .25s ease forwards;pointer-events:none}
+.toast.on{animation:toastin .25s ease}
+.bt:active,.fab:active,.pc:active,.hj:active,.seg button:active,.opts button:active,.nav a:active{transform:scale(.97)}
+.fab:active{transform:translateX(-50%) scale(.93)}
+.bt,.pc,.hj,.seg button,.opts button,.nav a{transition:transform .12s ease}
+@media(prefers-reduced-motion:reduce){.hero *,section.entra,section.entra *,.sai,.toast.on{animation:none!important}.sai{opacity:0}}

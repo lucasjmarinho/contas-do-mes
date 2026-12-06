@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.7.0';
+const VERSAO = '1.8.0';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -144,6 +144,21 @@ const row = b => {
 const rowInc = b => `<div class="it inc" data-inc="${esc(b.id)}" role="button" tabindex="0"><span class="ic" style="color:#2b8a3e;background:light-dark(#dff5e3,#16321f)"><svg viewBox="0 0 24 24">${P.entrada}</svg></span><div><div class="nm">${esc(b.name)}${isRec(b) ? REC : ''}</div><span class="tag ok">${isRec(b) ? 'Todo mês' : 'Extra'} · dia ${Math.min(b.day, dim(vy, vm))}</span>${quemDe(b) ? `<span class="qm" style="color:${corQuem(quemDe(b))}">${esc(quemDe(b))}</span>` : ''}</div><div class="amt pos">+ ${brl(b.amount)}</div></div>`;
 const sorted = () => doMes(vy, vm).sort((a, b) => a.day - b.day || a.name.localeCompare(b.name));
 
+// Anima o número do topo do valor antigo até o novo.
+function contar(el, alvo) {
+  const de = +el.dataset.v || 0; el.dataset.v = alvo;
+  if (de === alvo || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = brl(alvo); return; }
+  const t0 = performance.now(), dur = 600; cancelAnimationFrame(el._raf);
+  const passo = t => { const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3); el.textContent = brl(de + (alvo - de) * e); if (k < 1) el._raf = requestAnimationFrame(passo); };
+  el._raf = requestAnimationFrame(passo);
+}
+// Reinicia as animações de entrada (sol/lua no topo e os itens da tela).
+function animarEntrada(v) {
+  const sec = $('v-' + v); if (!sec) return;
+  sec.classList.remove('entra'); void sec.offsetWidth; sec.classList.add('entra');
+  clearTimeout(sec._t); sec._t = setTimeout(() => sec.classList.remove('entra'), 1200);
+  if (v === 'inicio') { const h = $('hero'); h.classList.remove('anima'); void h.offsetWidth; h.classList.add('anima'); clearTimeout(h._t); h._t = setTimeout(() => h.classList.remove('anima'), 1600); }
+}
 function render() {
   const ym = ymOf(vy, vm), bills = sorted();
   $('mes').textContent = MES[vm].slice(0, 3) + ' ' + vy;
@@ -154,7 +169,7 @@ function render() {
   const p = aplicarPeriodo(), nome = meuNome().split(' ')[0];
   $('saud').textContent = (p === 'dia' ? 'Bom dia' : p === 'tarde' ? 'Boa tarde' : 'Boa noite') + (nome ? ', ' + nome : '') + '!';
   $('hmes').textContent = MES[vm][0].toUpperCase() + MES[vm].slice(1) + (vy !== today.getFullYear() ? ' ' + vy : '');
-  $('pend').textContent = brl(tot - pago); $('barra').style.width = pct + '%';
+  contar($('pend'), tot - pago); $('barra').style.width = pct + '%';
   const no = open.length;
   $('frase').textContent = !bills.length ? 'Nenhuma conta neste mês' : !no ? 'Tudo pago! Mês resolvido.' : `${pct}% pago · falta${no > 1 ? 'm' : ''} ${no} conta${no > 1 ? 's' : ''}${pct >= 50 && !late.length ? ', você chega lá!' : ''}`;
   $('totl').textContent = bills.length ? `Total ${brl(tot)} · pago ${brl(pago)}` : '';
@@ -243,6 +258,7 @@ function route() {
   $('vt').textContent = TT[v]; $('add').hidden = v === 'ajustes'; document.querySelector('.hd').hidden = v === 'inicio';
   const ab = TABS.map(([k, l, s]) => `<a href="#${k}"${k === v ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24">${s}</svg>${l}</a>`);
   ab.splice(2, 0, '<span aria-hidden="true"></span>'); $('tabs').innerHTML = ab.join('');
+  animarEntrada(v);
   scrollTo(0, 0);
 }
 addEventListener('hashchange', route);
@@ -437,7 +453,12 @@ for (const id of ['f-pn', 'f-pk', 'f-val']) $(id).addEventListener('input', recH
 
 // ---------- cliques gerais ----------
 document.querySelector('.app').addEventListener('click', e => {
-  const p = e.target.closest('[data-pay]'); if (p) { togglePay(p.dataset.pay); return; }
+  const p = e.target.closest('[data-pay]');
+  if (p) {
+    const card = p.closest('.pc, .hj'), id = p.dataset.pay;
+    if (card && !matchMedia('(prefers-reduced-motion: reduce)').matches) { card.classList.add('sai'); setTimeout(() => togglePay(id), 230); } else togglePay(id);
+    return;
+  }
   const o = e.target.closest('[data-open]'); if (o) { openDet(o.dataset.open); return; }
   const ic = e.target.closest('[data-inc]'); if (ic) { openInc(ic.dataset.inc); return; }
   if (e.target.closest('[data-novaent]')) { openForm(null, 'entrada'); return; }
@@ -524,6 +545,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   const n = new Date(), t = new Date(n.getFullYear(), n.getMonth(), n.getDate());
   if (t.getTime() !== today.getTime()) { today = t; render(); } else render();
+  const v = location.hash.slice(1) || 'inicio'; animarEntrada(TABS.some(x => x[0] === v) ? v : 'inicio');
 });
 let perAtual = periodo(); setInterval(() => { const p = periodo(); if (p !== perAtual) { perAtual = p; render(); } }, 60000);
 
