@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.8.0';
+const VERSAO = '1.8.1';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -178,7 +178,7 @@ function render() {
   $('sample').hidden = !S.sample;
   // Balanço do mês: entradas − contas, no total e por pessoa.
   const ents = entMes(vy, vm), totE = ents.reduce((a, b) => a + b.amount, 0), sobra = totE - tot;
-  if (!ents.length) $('bal').innerHTML = bills.length ? `<button class="bal0" data-novaent>Cadastre as entradas do mês (salários e extras) para ver quanto sobra <span>+ Entrada</span></button>` : '';
+  if (!ents.length) $('bal').innerHTML = bills.length ? `<button class="bal0" data-novaent><span>Cadastre as entradas do mês (salários e extras) para ver quanto sobra</span><b>+ Entrada</b></button>` : '';
   else {
     const grupos = [...pessoas(), ''].map(q => { const e = ents.filter(b => quemDe(b) === q).reduce((a, b) => a + b.amount, 0), c = bills.filter(b => quemDe(b) === q).reduce((a, b) => a + b.amount, 0); return { q, e, c }; }).filter(g => g.e || g.c);
     const porPessoa = pessoas().length && grupos.length > 1 ? `<div class="bp">${grupos.map(g => `<div><span class="dot" style="background:${corQuem(g.q)}"></span><b>${g.q ? esc(g.q) : 'Da casa'}</b><small>${g.e ? 'entra ' + brl(g.e) + ' · ' : ''}contas ${brl(g.c)}</small><em class="${g.e - g.c < 0 ? 'neg' : ''}">${g.e - g.c < 0 ? '− ' : ''}${brl(Math.abs(g.e - g.c))}</em></div>`).join('')}</div>` : '';
