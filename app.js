@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.5.2';
+const VERSAO = '1.5.3';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -445,11 +445,17 @@ async function iniciarNuvem() {
     parar = fs.onSnapshot(ref, { includeMetadataChanges: true }, sn => {
       if (!sn.exists()) {
         if (sn.metadata.fromCache || criado) return; criado = true;
-        fs.setDoc(ref, { bills: [], paid: {}, membros: {}, sample: false }, { merge: true }).catch(() => toast('Sem permissão. Confira as regras do Firebase.'));
+        // Primeira vez na nuvem: leva as contas que já estavam salvas neste aparelho (se não forem só exemplos).
+        let ini = { bills: [], paid: {}, membros: {}, sample: false };
+        try { const l = JSON.parse(localStorage.getItem('contas-local') || 'null'); if (l && !l.sample && Array.isArray(l.bills) && l.bills.length) ini = { ...ini, bills: l.bills, paid: l.paid || {} }; } catch (e) { }
+        if (PREF.nome) ini.membros = { [uid]: PREF.nome };
+        fs.setDoc(ref, ini, { merge: true }).then(() => { if (ini.bills.length) toast(`${ini.bills.length} contas deste aparelho foram para a nuvem`); }).catch(() => toast('Sem permissão. Confira as regras do Firebase.'));
         return;
       }
       const d = sn.data();
       S = { bills: Array.isArray(d.bills) ? d.bills : [], paid: d.paid || {}, membros: d.membros || {}, sample: !!d.sample };
+      // Nome escolhido no modo local vira o nome desta pessoa na nuvem, se ainda não tiver um.
+      if (PREF.nome && !(S.membros && S.membros[uid]) && !sn.metadata.fromCache) { S.membros = { ...S.membros, [uid]: PREF.nome }; F.updateDoc(ref, new F.FieldPath('membros', uid), PREF.nome).catch(() => { }); }
       render();
       $('sync').textContent = sn.metadata.fromCache ? 'Sem internet · mostrando o último salvo' : (sn.metadata.hasPendingWrites ? 'Salvando…' : 'Sincronizado');
     }, e => { $('sync').textContent = e && e.code === 'permission-denied' ? 'Sem acesso: e-mail não autorizado' : 'Erro de conexão'; });
