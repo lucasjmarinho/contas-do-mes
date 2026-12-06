@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.2.0';
+const VERSAO = '1.3.0';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -41,7 +41,7 @@ const SAMPLE = [
 // ---------- estado ----------
 // S é compartilhado (nuvem). Preferências do aparelho ficam em PREF.
 let S = { bills: [], paid: {}, membros: {}, sample: false };
-let PREF = { aviso: 1 };
+let PREF = { aviso: 1, tema: 'sistema' };
 try { PREF = { ...PREF, ...JSON.parse(localStorage.getItem('contas-pref') || '{}') }; } catch (e) { }
 const savePref = () => { try { localStorage.setItem('contas-pref', JSON.stringify(PREF)); } catch (e) { } };
 let modo = 'local';           // 'local' | 'nuvem'
@@ -340,6 +340,19 @@ $('f-meunome').oninput = () => {
     S.membros = { ...(S.membros || {}), [uid]: v }; F.updateDoc(ref, new F.FieldPath('membros', uid), v).catch(() => toast('Não salvou o nome.'));
   }, 700);
 };
+
+// ---------- tema (Sistema / Claro / Escuro), preferência deste aparelho ----------
+const escuroMQ = matchMedia('(prefers-color-scheme: dark)');
+function aplicarTema() {
+  const t = PREF.tema, root = document.documentElement;
+  if (t === 'claro') root.dataset.theme = 'light'; else if (t === 'escuro') root.dataset.theme = 'dark'; else delete root.dataset.theme;
+  const escuro = t === 'escuro' || (t !== 'claro' && escuroMQ.matches);
+  for (const m of document.querySelectorAll('meta[name=theme-color]')) m.content = escuro ? '#0a0d18' : '#f4f6fb';
+  for (const b of document.querySelectorAll('[data-tema]')) b.setAttribute('aria-pressed', b.dataset.tema === (t || 'sistema'));
+}
+$('tema').onclick = e => { const b = e.target.closest('[data-tema]'); if (!b) return; e.stopPropagation(); PREF.tema = b.dataset.tema; savePref(); aplicarTema(); };
+escuroMQ.addEventListener('change', aplicarTema);
+aplicarTema();
 
 // ---------- atualiza a data quando o app volta do segundo plano ----------
 document.addEventListener('visibilitychange', () => {

@@ -31,7 +31,8 @@ sample:  boolean (contas de exemplo)
 ```
 Pagamentos são gravados campo a campo (`FieldPath('paid', ym, id)`) para duas pessoas não se
 atropelarem; edições de contas regravam o array `bills`. A antecedência do lembrete é
-preferência de cada aparelho (`localStorage` `contas-pref`).
+preferência de cada aparelho (`localStorage` `contas-pref`), assim como o tema (`tema`: sistema/claro/escuro,
+aplicado via `data-theme` no `<html>`; um script no `<head>` aplica antes de desenhar).
 
 ## Lembretes
 O app não envia notificações próprias. Gera um `.ics` com eventos mensais (RRULE) e alarmes
