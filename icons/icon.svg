@@ -9,16 +9,26 @@
 <circle cx="90" cy="980" r="240" fill="#fff" opacity=".06"/>
 <g id="arte">
 <rect x="150" y="190" width="54" height="54" rx="12" fill="#ffd43b" transform="rotate(20 177 217)"/>
-<circle cx="870" cy="760" r="26" fill="#9bf6d0"/>
+<circle cx="880" cy="520" r="24" fill="#9bf6d0"/>
 <rect x="830" y="300" width="40" height="40" rx="10" fill="#fff" opacity=".75" transform="rotate(-18 850 320)"/>
 <circle cx="170" cy="700" r="18" fill="#fff" opacity=".6"/>
-<rect x="760" y="880" width="36" height="36" rx="9" fill="#ff8787" transform="rotate(30 778 898)"/>
+<rect x="420" y="870" width="36" height="36" rx="9" fill="#ff8787" transform="rotate(30 438 888)"/>
 <g filter="url(#s)">
 <rect x="232" y="262" width="560" height="530" rx="80" fill="#fff"/>
 <path d="M232 400v-58a80 80 0 0 1 80-80h400a80 80 0 0 1 80 80v58z" fill="#ffa94d"/>
 </g>
 <rect x="350" y="200" width="48" height="128" rx="24" fill="#2a1a12"/><rect x="626" y="200" width="48" height="128" rx="24" fill="#2a1a12"/>
-<circle cx="512" cy="598" r="138" fill="url(#c)"/>
-<path d="M446 600l46 46 92-98" fill="none" stroke="#fff" stroke-width="42" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="470" cy="560" r="118" fill="url(#c)"/>
+<path d="M414 562l40 40 78-84" fill="none" stroke="#fff" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/>
+<g filter="url(#s)">
+<ellipse cx="742" cy="788" rx="138" ry="40" fill="#e09a00"/>
+<rect x="604" y="752" width="276" height="36" fill="#e09a00"/>
+<ellipse cx="742" cy="752" rx="138" ry="40" fill="#ffc933"/>
+<circle cx="742" cy="660" r="140" fill="#e09a00"/>
+<circle cx="742" cy="648" r="140" fill="#ffd43b"/>
+<circle cx="742" cy="648" r="108" fill="none" stroke="#f0b400" stroke-width="12"/>
+</g>
+<path d="M786 600c-10-18-28-26-46-26c-26 0-46 14-46 36c0 48 96 28 96 78c0 24-22 38-50 38c-22 0-42-10-52-30" fill="none" stroke="#8a5a00" stroke-width="26" stroke-linecap="round"/>
+<path d="M742 548v32M742 714v32" stroke="#8a5a00" stroke-width="26" stroke-linecap="round"/>
 </g>
 </svg>
