@@ -1,11 +1,12 @@
 // Service worker: deixa o app abrir sem internet e se atualizar sozinho.
 // Ao mudar arquivos do app, aumente a VERSAO para forçar a atualização nos celulares.
-const VERSAO = 'contas-v1.3.0';
+const VERSAO = 'contas-v1.3.1';
 const BASE = ['./', 'index.html', 'styles.css', 'app.js', 'firebase-config.js', 'manifest.webmanifest',
   'vendor/firebase.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSAO).then(c => c.addAll(BASE)).then(() => self.skipWaiting()));
+  // cache: 'reload' ignora o cache HTTP do GitHub Pages (10 min), garantindo os arquivos novos.
+  e.waitUntil(caches.open(VERSAO).then(c => c.addAll(BASE.map(u => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSAO).map(k => caches.delete(k)))).then(() => self.clients.claim()));
@@ -21,7 +22,8 @@ self.addEventListener('fetch', e => {
   // Arquivos do app: rede primeiro (pega atualizações), cache se estiver sem internet.
   // Bibliotecas e fontes externas: cache primeiro.
   if (url.origin === location.origin) {
-    e.respondWith(fetch(req).then(r => { const c = r.clone(); caches.open(VERSAO).then(k => k.put(req, c)); return r; })
+    // cache: 'no-cache' confere com o servidor a cada abertura (barato, usa ETag) e evita versão velha.
+    e.respondWith(fetch(req, { cache: 'no-cache' }).then(r => { const c = r.clone(); caches.open(VERSAO).then(k => k.put(req, c)); return r; })
       .catch(() => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match('index.html'))));
   } else {
     e.respondWith(caches.match(req).then(r => r || fetch(req).then(res => { const c = res.clone(); caches.open(VERSAO).then(k => k.put(req, c)); return res; })));
