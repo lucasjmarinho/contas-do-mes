@@ -8,11 +8,6 @@
 <circle cx="900" cy="110" r="300" fill="#fff" opacity=".08"/>
 <circle cx="90" cy="980" r="240" fill="#fff" opacity=".06"/>
 <g id="arte">
-<rect x="150" y="190" width="54" height="54" rx="12" fill="#ffd43b" transform="rotate(20 177 217)"/>
-<circle cx="880" cy="520" r="24" fill="#9bf6d0"/>
-<rect x="830" y="300" width="40" height="40" rx="10" fill="#fff" opacity=".75" transform="rotate(-18 850 320)"/>
-<circle cx="170" cy="700" r="18" fill="#fff" opacity=".6"/>
-<rect x="420" y="870" width="36" height="36" rx="9" fill="#ff8787" transform="rotate(30 438 888)"/>
 <g filter="url(#s)">
 <rect x="232" y="262" width="560" height="530" rx="80" fill="#fff"/>
 <path d="M232 400v-58a80 80 0 0 1 80-80h400a80 80 0 0 1 80 80v58z" fill="#ffa94d"/>

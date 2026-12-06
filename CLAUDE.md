@@ -10,7 +10,7 @@ a partir da branch `main` (raiz). Não há etapa de build: os arquivos são serv
   cartões com a cor forte da categoria (`FORTE` em app.js); claro/escuro via `light-dark()`).
   `--pri` é cor de fundo (botões), `--prit` é cor de texto/ícone (mais clara no tema escuro).
 - `app.js` — toda a lógica (módulo ES). Dois modos:
-  - **local**: `firebaseConfig` nulo → dados no `localStorage` (`contas-local`), com contas de exemplo.
+  - **local**: `firebaseConfig` nulo → dados no `localStorage` (`contas-local`); começa vazio (exemplos antigos s1…s6 são removidos).
   - **nuvem**: Firebase Auth (e-mail/senha) + Firestore, documento único `casas/{CASA}`.
 - `firebase-config.js` — configuração pública do Firebase e nome do documento (`CASA`).
 - `vendor/firebase.js` — Firebase 10.14.1 empacotado (auth + firestore). Para regenerar:
