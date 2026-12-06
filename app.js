@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.3.1';
+const VERSAO = '1.4.0';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -19,14 +19,26 @@ let vy = today.getFullYear(), vm = today.getMonth(), filt = 'todas', selDay = nu
 const P = {
   casa: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   luz: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
-  carro: '<path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/>',
+  carro: '<path d="M3 13l2-5a2 2 0 0 1 1.9-1.3h10.2A2 2 0 0 1 19 8l2 5v4a1 1 0 0 1-1 1h-1M5 18H4a1 1 0 0 1-1-1v-4h18M9.3 18h5.4"/><circle cx="7.5" cy="17.5" r="1.8"/><circle cx="16.5" cy="17.5" r="1.8"/>',
   saude: '<path d="M12 21s-8-5-8-11a4 4 0 0 1 8-2 4 4 0 0 1 8 2c0 6-8 11-8 11z"/>',
   edu: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>',
   play: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
   card: '<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/>',
-  out: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/>'
+  out: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/>',
+  bus: '<rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M8 18v3M16 18v3"/><circle cx="8" cy="14.5" r="1"/><circle cx="16" cy="14.5" r="1"/>',
+  moto: '<circle cx="5.5" cy="17" r="3"/><circle cx="18.5" cy="17" r="3"/><path d="M5.5 17l4-7h5l4 7M9.5 10L8 7H5M14.5 10l1.5-4h3"/>',
+  cart: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.6 11.4a2 2 0 0 0 2 1.6h7.9a2 2 0 0 0 1.9-1.4L21 7H6"/>',
+  beleza: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4L8.1 15.9M14.5 14.5L20 20M8.1 8.1L12 12"/>',
+  familia: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9.5" r="2.5"/><path d="M16 14.6a5 5 0 0 1 6 4.9"/>',
+  ia: '<path d="M11 3l1.9 5.1L18 10l-5.1 1.9L11 17l-1.9-5.1L4 10l5.1-1.9z"/><path d="M18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>'
 };
-const CATS = { 'Moradia': ['casa', '#1240e0', '#e8edff'], 'Serviços': ['luz', '#b25e00', '#fff1d9'], 'Transporte': ['carro', '#0f7a8a', '#dcf3f5'], 'Saúde': ['saude', '#d92d20', '#fde6e4'], 'Educação': ['edu', '#7a3fd1', '#efe6fc'], 'Assinaturas': ['play', '#c2185b', '#fce4ef'], 'Cartão': ['card', '#2f3a56', '#e7eaf2'], 'Outros': ['out', '#5a6478', '#eceef3'] };
+// Categorias: [ícone, cor do ícone, fundo]. A ordem aqui é a ordem no formulário.
+const CATS = {
+  'Moradia': ['casa', '#1240e0', '#e8edff'], 'Mercado': ['cart', '#e8590c', '#ffe8d9'], 'Serviços': ['luz', '#b25e00', '#fff1d9'], 'Cartão': ['card', '#2f3a56', '#e7eaf2'],
+  'Carro': ['carro', '#0f7a8a', '#dcf3f5'], 'Moto': ['moto', '#8c6d1f', '#f6efd9'], 'Transporte': ['bus', '#1971c2', '#e1efff'], 'Saúde': ['saude', '#d92d20', '#fde6e4'],
+  'Beleza': ['beleza', '#c026d3', '#fae8ff'], 'Família': ['familia', '#2f7d4a', '#e3f4e8'], 'Educação': ['edu', '#7a3fd1', '#efe6fc'], 'Assinaturas': ['play', '#c2185b', '#fce4ef'],
+  'IA': ['ia', '#4c6ef5', '#e7ebff'], 'Outros': ['out', '#5a6478', '#eceef3']
+};
 const cat = c => CATS[c] || CATS.Outros;
 const icon = c => { const [k, fg, bg] = cat(c); return `<span class="ic" style="color:${fg};background:${bg}"><svg viewBox="0 0 24 24">${P[k]}</svg></span>`; };
 const CK = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>';
