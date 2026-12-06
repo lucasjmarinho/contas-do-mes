@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.5.3';
+const VERSAO = '1.5.4';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -64,8 +64,20 @@ let F = null, ref = null, uid = null, auth = null, editId = null, formCat = 'Mor
 const clone = o => JSON.parse(JSON.stringify(o));
 
 function carregarLocal() {
-  try { const t = localStorage.getItem('contas-local'); if (t) { S = { membros: {}, ...JSON.parse(t) }; return; } } catch (e) { }
-  S = { bills: clone(SAMPLE), paid: {}, membros: {}, sample: true };
+  // O app começa vazio. Contas de exemplo de versões antigas (ids s1…s6) são removidas.
+  try {
+    const t = localStorage.getItem('contas-local');
+    if (t) {
+      S = { membros: {}, ...JSON.parse(t) };
+      if (S.sample) {
+        const ex = new Set(SAMPLE.map(b => b.id)); S.bills = (S.bills || []).filter(b => !ex.has(b.id));
+        for (const ym of Object.keys(S.paid || {})) { for (const id of ex) delete S.paid[ym][id]; if (!Object.keys(S.paid[ym]).length) delete S.paid[ym]; }
+        S.sample = false; salvarLocal();
+      }
+      return;
+    }
+  } catch (e) { }
+  S = { bills: [], paid: {}, membros: {}, sample: false };
 }
 const salvarLocal = () => { try { localStorage.setItem('contas-local', JSON.stringify(S)); } catch (e) { } };
 
@@ -147,7 +159,7 @@ function render() {
   // Próximas: todas as que faltam pagar no mês (atrasadas primeiro, pela ordem do dia).
   const resto = open.filter(b => !dest.includes(b));
   const quando = b => { if (!atual) return ['', 'dia ' + Math.min(b.day, dim(vy, vm))]; const d = dd(b); if (d < 0) return ['lt', 'Atrasada']; if (d === 0) return ['', 'hoje']; if (d === 1) return ['', 'amanhã']; if (d <= 7) return ['', `em ${d} dias`]; return ['', 'dia ' + Math.min(b.day, dim(vy, vm))]; };
-  $('upt').hidden = !bills.length;
+  $('upt').hidden = !bills.length; $('cath').hidden = $('catb').hidden = !bills.length;
   $('up').innerHTML = !bills.length ? '<div class="empty">Nenhuma conta ainda.<br>Toque no + para adicionar.</div>'
     : !no ? '<div class="ok"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M7 12.5l3.2 3.2L17 9"/></svg>Tudo pago neste mês. Bom trabalho!</div>'
     : resto.map(b => { const [c, t] = quando(b); return `<div class="pc" style="background:${forte(b.cat)}" data-open="${esc(b.id)}" role="button" tabindex="0"><div class="pi"><svg viewBox="0 0 24 24">${P[cat(b.cat)[0]]}</svg><button class="pk" data-pay="${esc(b.id)}" aria-label="Marcar como paga: ${esc(b.name)}">${CK}</button></div><div><div class="pn">${esc(b.name)}</div><span class="ps ${c}">${esc(t)}</span></div><b class="pv">${brl(b.amount)}</b></div>`; }).join('');
