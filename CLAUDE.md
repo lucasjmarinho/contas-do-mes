@@ -1,0 +1,37 @@
+# Contas do Mês — notas para o Claude
+
+App (PWA) de contas mensais de um casal, em português do Brasil. Publicado no GitHub Pages
+a partir da branch `main` (raiz). Não há etapa de build: os arquivos são servidos como estão.
+
+## Arquivos
+- `index.html` — estrutura das telas (abas Início, Contas, Calendário, Ajustes; login).
+- `styles.css` — visual (cobalto #1240e0, Space Grotesk + Inter, claro/escuro automático).
+- `app.js` — toda a lógica (módulo ES). Dois modos:
+  - **local**: `firebaseConfig` nulo → dados no `localStorage` (`contas-local`), com contas de exemplo.
+  - **nuvem**: Firebase Auth (e-mail/senha) + Firestore, documento único `casas/{CASA}`.
+- `firebase-config.js` — configuração pública do Firebase e nome do documento (`CASA`).
+- `vendor/firebase.js` — Firebase 10.14.1 empacotado (auth + firestore). Para regenerar:
+  `npm i firebase@10.14.1 esbuild` e `esbuild entry.js --bundle --format=esm --minify` com um
+  `entry.js` que reexporta as funções importadas em `app.js` (ver `iniciarNuvem`).
+- `sw.js` — service worker (offline e atualização). **Aumente `VERSAO` em `sw.js` e `VERSAO`
+  em `app.js` a cada mudança publicada**, para os celulares pegarem a versão nova.
+- `manifest.webmanifest`, `icons/` — instalação na tela inicial (ícone em `icons/icon.svg`).
+- `firestore.rules` — modelo das regras do Firestore (os e-mails reais ficam só no Console).
+
+## Modelo de dados (casas/{CASA})
+```
+bills:   [{ id, name, amount, day (1–31), cat, note }]
+paid:    { "AAAA-MM": { <billId>: { d: "AAAA-MM-DD", by: <uid> } } }
+membros: { <uid>: "Nome" }
+sample:  boolean (contas de exemplo)
+```
+Pagamentos são gravados campo a campo (`FieldPath('paid', ym, id)`) para duas pessoas não se
+atropelarem; edições de contas regravam o array `bills`. A antecedência do lembrete é
+preferência de cada aparelho (`localStorage` `contas-pref`).
+
+## Lembretes
+O app não envia notificações próprias. Gera um `.ics` com eventos mensais (RRULE) e alarmes
+(VALARM) para o calendário do iPhone, e links do Google Agenda.
+
+## Testar localmente
+`python3 -m http.server` na raiz e abrir `http://localhost:8000` (módulos ES exigem http).

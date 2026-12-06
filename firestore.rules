@@ -1,0 +1,11 @@
+// Regras do Firestore: cole no Console do Firebase → Firestore Database → Regras → Publicar.
+// Troque os dois e-mails pelos e-mails das contas criadas em Authentication.
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /casas/{casa} {
+      allow read, write: if request.auth != null
+        && request.auth.token.email in ['EMAIL_1@exemplo.com', 'EMAIL_2@exemplo.com'];
+    }
+  }
+}

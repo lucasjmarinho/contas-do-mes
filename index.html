@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f6fb" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0d18" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Contas">
+<title>Contas do Mês</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="hd">
+    <div><div class="sub" id="sync">Carregando…</div><h1 id="vt">Resumo</h1></div>
+    <div class="mon"><button id="prev" aria-label="Mês anterior">‹</button><span id="mes"></span><button id="next" aria-label="Próximo mês">›</button></div>
+  </header>
+
+  <section id="v-inicio">
+    <div class="hero">
+      <div><div class="l">Falta pagar este mês</div><div class="big num" id="pend">R$ 0,00</div>
+        <div class="chips"><span class="chip" id="cnt"></span><span class="chip" id="nxt"></span></div></div>
+      <div class="ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" stroke="rgba(255,255,255,.2)" stroke-width="12" fill="none"/><circle id="arc" cx="60" cy="60" r="50" stroke="#fff" stroke-width="12" fill="none" stroke-linecap="round" stroke-dasharray="314.16" stroke-dashoffset="314.16"/></svg><b id="pct">0%<small>pago</small></b></div>
+    </div>
+    <div class="stats"><div class="st"><span>Total</span><b id="tot">—</b></div><div class="st"><span>Pago</span><b id="pago">—</b></div></div>
+    <button class="alert" id="late" hidden></button>
+    <div class="sample" id="sample" hidden><span>Estas são contas de exemplo.</span><button id="clr">Apagar exemplos</button></div>
+    <h2>Próximos vencimentos <a href="#contas">Ver todas</a></h2>
+    <div class="list" id="up"></div>
+    <h2>Para onde vai o dinheiro</h2>
+    <div class="cats"><div class="stk" id="stk"></div><div class="lg" id="lg"></div></div>
+  </section>
+
+  <section id="v-contas" hidden>
+    <div class="seg" role="group" aria-label="Filtro"><button data-f="todas" aria-pressed="true">Todas</button><button data-f="apagar" aria-pressed="false">A pagar</button><button data-f="pagas" aria-pressed="false">Pagas</button></div>
+    <div class="list" id="all"></div>
+  </section>
+
+  <section id="v-calendario" hidden>
+    <div class="cal"><div class="g" id="cal"></div></div>
+    <h2 id="dayt">Neste mês</h2>
+    <div class="list" id="dayl"></div>
+  </section>
+
+  <section id="v-ajustes" hidden>
+    <div class="set" id="acc">
+      <div class="who"><span class="av" id="av">?</span><div><b id="who">Este aparelho</b><div class="sub" id="whoe"></div></div></div>
+      <label for="f-meunome">Seu nome no app</label><input id="f-meunome" placeholder="Ex.: Lucas" autocomplete="given-name">
+      <button class="bt s" id="sair">Sair da conta</button>
+    </div>
+    <div class="set" id="nosync" hidden>
+      <span class="badge">Modo local</span>
+      <p style="margin-top:10px">A sincronização ainda não foi configurada. As contas ficam salvas só neste aparelho.</p>
+    </div>
+    <div class="set">
+      <h2 style="margin-top:0">Me avisar</h2>
+      <p>O calendário do iPhone avisa antes de cada vencimento, todo mês. Esta escolha vale só para este aparelho.</p>
+      <div class="opts" id="opts"></div>
+      <button class="bt p" id="ics">Adicionar ao calendário do iPhone</button>
+      <div class="step"><b>1</b><span>Toque no botão acima.</span></div>
+      <div class="step"><b>2</b><span>Na tela que abrir, toque em “Adicionar tudo”.</span></div>
+    </div>
+    <div class="set">
+      <h2 style="margin-top:0">Google Agenda</h2>
+      <p>Para quem usa Google Agenda: toque em cada conta.</p>
+      <div class="gl" id="gl"></div>
+    </div>
+    <div class="set">
+      <h2 style="margin-top:0">Backup</h2>
+      <p>Copie suas contas para guardar, ou cole um backup para trazer contas de outro lugar.</p>
+      <button class="bt s" id="exp">Copiar backup</button>
+      <textarea id="imp" placeholder="Cole aqui um backup para importar"></textarea>
+      <button class="bt s" id="impb">Importar backup colado</button>
+    </div>
+    <p class="sub" style="margin-top:14px;text-align:center" id="ver">Contas do Mês</p>
+  </section>
+</div>
+
+<button class="fab" id="add" aria-label="Nova conta"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+<nav class="nav"><div id="tabs"></div></nav>
+
+<div class="ov" id="ovd" role="dialog" aria-modal="true" aria-label="Detalhes da conta"><div class="sh" id="det"></div></div>
+<div class="ov" id="ovf" role="dialog" aria-modal="true" aria-labelledby="ft">
+  <form class="sh" id="form">
+    <div class="grab"></div>
+    <h1 id="ft" style="font-size:22px">Nova conta</h1>
+    <label for="f-nome">Nome</label><input id="f-nome" required placeholder="Ex.: Conta de luz" autocomplete="off">
+    <div class="fr">
+      <div><label for="f-val">Valor</label><input id="f-val" inputmode="decimal" required placeholder="R$ 0,00" autocomplete="off"></div>
+      <div><label for="f-dia">Vence todo dia</label><input id="f-dia" type="number" inputmode="numeric" min="1" max="31" required placeholder="10"></div>
+    </div>
+    <span class="lbl">Categoria</span><div class="cg" id="cg"></div>
+    <label for="f-obs">Observação</label><input id="f-obs" placeholder="Opcional: débito automático, código…" autocomplete="off">
+    <button class="bt p" type="submit" style="margin-top:18px">Salvar</button>
+    <button class="bt s" type="button" id="cancel">Cancelar</button>
+  </form>
+</div>
+
+<div class="login" id="login" hidden>
+  <form id="lform">
+    <img src="icons/icon-192.png" alt="">
+    <h1>Contas do Mês</h1>
+    <p>Entre com o e-mail e a senha da sua conta.</p>
+    <label for="l-email">E-mail</label><input id="l-email" type="email" autocomplete="username" required>
+    <label for="l-senha">Senha</label><input id="l-senha" type="password" autocomplete="current-password" required>
+    <button class="bt p" type="submit" style="margin-top:18px" id="lbtn">Entrar</button>
+    <div class="err" id="lerr"></div>
+    <button class="link" type="button" id="esqueci">Esqueci minha senha</button>
+  </form>
+</div>
+
+<div class="toast" id="toast"><span id="tmsg"></span><button id="undo">Desfazer</button></div>
+<script type="module" src="app.js"></script>
+</body>
+</html>

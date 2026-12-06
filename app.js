@@ -1,0 +1,337 @@
+// Contas do Mês — app de contas mensais compartilhado (PWA).
+// Modo nuvem: Firebase Auth (e-mail/senha) + Firestore, documento único casas/{CASA}.
+// Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
+import { firebaseConfig, CASA } from './firebase-config.js';
+
+const VERSAO = '1.0.0';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const pad = n => String(n).padStart(2, '0');
+const ymOf = (y, m) => y + '-' + pad(m + 1);
+const dim = (y, m) => new Date(y, m + 1, 0).getDate();
+const hojeStr = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+let today = new Date(); today = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+let vy = today.getFullYear(), vm = today.getMonth(), filt = 'todas', selDay = null;
+
+// ---------- ícones e categorias ----------
+const P = {
+  casa: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  luz: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  carro: '<path d="M5 17h14v-5l-2-5H7l-2 5z"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/>',
+  saude: '<path d="M12 21s-8-5-8-11a4 4 0 0 1 8-2 4 4 0 0 1 8 2c0 6-8 11-8 11z"/>',
+  edu: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>',
+  play: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>',
+  card: '<rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20M6 15h4"/>',
+  out: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/>'
+};
+const CATS = { 'Moradia': ['casa', '#1240e0', '#e8edff'], 'Serviços': ['luz', '#b25e00', '#fff1d9'], 'Transporte': ['carro', '#0f7a8a', '#dcf3f5'], 'Saúde': ['saude', '#d92d20', '#fde6e4'], 'Educação': ['edu', '#7a3fd1', '#efe6fc'], 'Assinaturas': ['play', '#c2185b', '#fce4ef'], 'Cartão': ['card', '#2f3a56', '#e7eaf2'], 'Outros': ['out', '#5a6478', '#eceef3'] };
+const cat = c => CATS[c] || CATS.Outros;
+const icon = c => { const [k, fg, bg] = cat(c); return `<span class="ic" style="color:${fg};background:${bg}"><svg viewBox="0 0 24 24">${P[k]}</svg></span>`; };
+const CK = '<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>';
+const SAMPLE = [
+  { id: 's1', name: 'Aluguel', amount: 1800, day: 5, cat: 'Moradia', note: '' },
+  { id: 's2', name: 'Condomínio', amount: 520, day: 10, cat: 'Moradia', note: '' },
+  { id: 's3', name: 'Conta de luz', amount: 210.4, day: 15, cat: 'Serviços', note: '' },
+  { id: 's4', name: 'Internet', amount: 119.9, day: 20, cat: 'Serviços', note: 'Débito automático' },
+  { id: 's5', name: 'Cartão de crédito', amount: 1350, day: 25, cat: 'Cartão', note: '' },
+  { id: 's6', name: 'Streaming', amount: 55.9, day: 28, cat: 'Assinaturas', note: '' }];
+
+// ---------- estado ----------
+// S é compartilhado (nuvem). Preferências do aparelho ficam em PREF.
+let S = { bills: [], paid: {}, membros: {}, sample: false };
+let PREF = { aviso: 1 };
+try { PREF = { ...PREF, ...JSON.parse(localStorage.getItem('contas-pref') || '{}') }; } catch (e) { }
+const savePref = () => { try { localStorage.setItem('contas-pref', JSON.stringify(PREF)); } catch (e) { } };
+let modo = 'local';           // 'local' | 'nuvem'
+let F = null, ref = null, uid = null, auth = null, editId = null, formCat = 'Moradia', undoState = null;
+const clone = o => JSON.parse(JSON.stringify(o));
+
+function carregarLocal() {
+  try { const t = localStorage.getItem('contas-local'); if (t) { S = { membros: {}, ...JSON.parse(t) }; return; } } catch (e) { }
+  S = { bills: clone(SAMPLE), paid: {}, membros: {}, sample: true };
+}
+const salvarLocal = () => { try { localStorage.setItem('contas-local', JSON.stringify(S)); } catch (e) { } };
+
+// Grava campos de nível superior (substitui o campo inteiro).
+async function gravar(campos) {
+  if (modo === 'local') { salvarLocal(); return; }
+  try { await F.updateDoc(ref, campos); }
+  catch (e) { toast(e && e.code === 'permission-denied' ? 'Sem permissão para alterar.' : 'Não salvou. Tente de novo.'); }
+}
+// Marca/desmarca pagamento só naquele campo, para não atropelar a outra pessoa.
+async function gravarPago(ym, id, valor) {
+  if (modo === 'local') { salvarLocal(); return; }
+  try { await F.updateDoc(ref, new F.FieldPath('paid', ym, id), valor === null ? F.deleteField() : valor); }
+  catch (e) { toast('Não salvou. Tente de novo.'); }
+}
+
+// ---------- regras de datas e status ----------
+const dueDate = (b, y, m) => new Date(y, m, Math.min(b.day, dim(y, m)));
+const pagoInfo = (b, ym) => (S.paid[ym] && S.paid[ym][b.id]) || null;
+const isPaid = (b, ym) => !!pagoInfo(b, ym);
+function nomeDe(u) { if (!u) return ''; if (u === uid) return 'você'; return (S.membros && S.membros[u]) || ''; }
+function status(b) {
+  const ym = ymOf(vy, vm), p = pagoInfo(b, ym);
+  if (p) { const n = typeof p === 'object' ? nomeDe(p.by) : ''; return ['ok', n ? 'Pago por ' + n : 'Pago']; }
+  const d = Math.round((dueDate(b, vy, vm) - today) / 864e5);
+  if (d < 0) return ['late', `Atrasada ${-d} dia${d === -1 ? '' : 's'}`];
+  if (d === 0) return ['soon', 'Vence hoje'];
+  if (d === 1) return ['soon', 'Vence amanhã'];
+  if (d <= Math.max(3, +PREF.aviso)) return ['soon', `Em ${d} dias`];
+  return ['', 'Dia ' + Math.min(b.day, dim(vy, vm))];
+}
+
+// ---------- desenho ----------
+const row = b => {
+  const p = isPaid(b, ymOf(vy, vm)); const [c, t] = status(b);
+  return `<div class="it${p ? ' paid' : ''}" data-open="${esc(b.id)}" role="button" tabindex="0">${icon(b.cat)}<div><div class="nm">${esc(b.name)}</div><span class="tag ${c}">${esc(t)}</span></div><div class="amt">${brl(b.amount)}</div><button class="ck" data-pay="${esc(b.id)}" aria-label="${p ? 'Desmarcar' : 'Marcar como paga'}: ${esc(b.name)}">${CK}</button></div>`;
+};
+const sorted = () => [...S.bills].sort((a, b) => a.day - b.day || a.name.localeCompare(b.name));
+
+function render() {
+  const ym = ymOf(vy, vm), bills = sorted();
+  $('mes').textContent = MES[vm].slice(0, 3) + ' ' + vy;
+  let tot = 0, pago = 0; const late = [];
+  for (const b of bills) { tot += b.amount; if (isPaid(b, ym)) pago += b.amount; else if (dueDate(b, vy, vm) < today) late.push(b); }
+  const np = bills.filter(b => isPaid(b, ym)).length, pct = tot ? Math.round(pago / tot * 100) : 0;
+  $('pend').textContent = brl(tot - pago); $('tot').textContent = brl(tot); $('pago').textContent = brl(pago);
+  $('pct').innerHTML = pct + '%<small>pago</small>'; $('arc').style.strokeDashoffset = 314.16 * (1 - pct / 100);
+  const open = bills.filter(b => !isPaid(b, ym));
+  $('cnt').textContent = bills.length ? `${np} de ${bills.length} pagas` : 'Sem contas';
+  const nx = open.filter(b => dueDate(b, vy, vm) >= today)[0];
+  $('nxt').hidden = !nx; if (nx) $('nxt').textContent = 'Próxima: ' + nx.name + ', dia ' + Math.min(nx.day, dim(vy, vm));
+  $('late').hidden = !late.length;
+  $('late').textContent = late.length ? `${late.length} conta${late.length > 1 ? 's' : ''} atrasada${late.length > 1 ? 's' : ''} · ${brl(late.reduce((s, b) => s + b.amount, 0))} ›` : '';
+  $('sample').hidden = !S.sample;
+  const up = open.slice(0, 4);
+  $('up').innerHTML = bills.length ? (up.length ? up.map(row).join('') : '<div class="empty">Tudo pago neste mês. Bom trabalho!</div>') : '<div class="empty">Nenhuma conta ainda.<br>Toque no + para adicionar.</div>';
+  const cm = {}; for (const b of bills) cm[b.cat] = (cm[b.cat] || 0) + b.amount;
+  const cs = Object.entries(cm).sort((a, b) => b[1] - a[1]);
+  $('stk').innerHTML = cs.map(([k, v]) => `<i style="flex:${v};background:${cat(k)[1]}"></i>`).join('') || '<i style="flex:1;background:var(--line)"></i>';
+  $('lg').innerHTML = cs.map(([k, v]) => `<div><i style="background:${cat(k)[1]}"></i><span>${esc(k)}</span><em>${Math.round(v / tot * 100)}%</em><b>${brl(v)}</b></div>`).join('') || '<div class="sub">Sem dados.</div>';
+  const fl = bills.filter(b => filt === 'todas' || (filt === 'pagas') === isPaid(b, ym));
+  $('all').innerHTML = fl.length ? fl.map(row).join('') : '<div class="empty">Nada por aqui.</div>';
+  const first = new Date(vy, vm, 1).getDay(), n = dim(vy, vm);
+  let h = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(x => `<div class="h">${x}</div>`).join('');
+  for (let i = 0; i < first; i++) h += '<div class="dy e"></div>';
+  for (let d = 1; d <= n; d++) {
+    const on = bills.filter(b => Math.min(b.day, n) === d);
+    const td = vy === today.getFullYear() && vm === today.getMonth() && d === today.getDate();
+    h += `<button class="dy${td ? ' td' : ''}${selDay === d ? ' sel' : ''}" data-day="${d}" aria-label="Dia ${d}${on.length ? ', ' + on.length + ' conta(s)' : ''}">${d}<span class="ds">${on.slice(0, 3).map(b => `<i class="${isPaid(b, ym) ? 'p' : ''}"></i>`).join('')}</span></button>`;
+  }
+  $('cal').innerHTML = h;
+  const dl = selDay ? bills.filter(b => Math.min(b.day, n) === selDay) : bills;
+  $('dayt').textContent = selDay ? `Dia ${selDay} de ${MES[vm]}` : 'Todas neste mês';
+  $('dayl').innerHTML = dl.length ? dl.map(row).join('') : '<div class="empty">Nenhuma conta neste dia.</div>';
+  $('opts').innerHTML = [[0, 'No dia'], [1, '1 dia antes'], [2, '2 dias'], [3, '3 dias'], [5, '5 dias'], [7, '1 semana']].map(([v, t]) => `<button data-av="${v}" aria-pressed="${+PREF.aviso === v}">${t}</button>`).join('');
+  $('gl').innerHTML = bills.length ? bills.map(b => `<a href="${esc(gcal(b))}" target="_blank" rel="noopener">${esc(b.name)}<span>+ Adicionar</span></a>`).join('') : '<div class="sub">Cadastre contas primeiro.</div>';
+  // ajustes
+  $('acc').hidden = modo !== 'nuvem'; $('nosync').hidden = modo === 'nuvem';
+  if (modo === 'nuvem' && auth && auth.currentUser) {
+    const meu = (S.membros && S.membros[uid]) || '';
+    $('who').textContent = meu || 'Sem nome'; $('whoe').textContent = auth.currentUser.email || '';
+    $('av').textContent = (meu || auth.currentUser.email || '?').charAt(0).toUpperCase();
+    if (document.activeElement !== $('f-meunome')) $('f-meunome').value = meu;
+  }
+}
+
+// ---------- abas ----------
+const TABS = [
+  ['inicio', 'Início', '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/>'],
+  ['contas', 'Contas', '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>'],
+  ['calendario', 'Calendário', '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
+  ['ajustes', 'Ajustes', '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>']];
+const TT = { inicio: 'Resumo', contas: 'Minhas contas', calendario: 'Calendário', ajustes: 'Ajustes' };
+function route() {
+  const h = location.hash.slice(1), v = TABS.some(t => t[0] === h) ? h : 'inicio';
+  for (const [t] of TABS) $('v-' + t).hidden = t !== v;
+  $('vt').textContent = TT[v]; $('add').hidden = v === 'ajustes';
+  $('tabs').innerHTML = TABS.map(([k, l, s]) => `<a href="#${k}"${k === v ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24">${s}</svg>${l}</a>`).join('');
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', route);
+
+// ---------- calendário (iPhone .ics e Google Agenda) ----------
+const ymd = d => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
+function nextDue(b) { let y = today.getFullYear(), m = today.getMonth(), d = dueDate(b, y, m); if (d < today) { m++; if (m > 11) { m = 0; y++; } d = dueDate(b, y, m); } return d; }
+function rrule(b) { if (b.day <= 28) return 'FREQ=MONTHLY;BYMONTHDAY=' + b.day; const l = []; for (let i = 28; i <= b.day; i++) l.push(i); return 'FREQ=MONTHLY;BYMONTHDAY=' + l.join(',') + ';BYSETPOS=-1'; }
+const ttl = b => `Vencimento: ${b.name} (${brl(b.amount)})`;
+const desc = b => `Valor: ${brl(b.amount)}\nCategoria: ${b.cat}${b.note ? '\n' + b.note : ''}`;
+function gcal(b) {
+  const d = nextDue(b), e = new Date(d); e.setDate(e.getDate() + 1);
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(ttl(b)) + '&dates=' + ymd(d) + '/' + ymd(e) + '&recur=' + encodeURIComponent('RRULE:' + rrule(b)) + '&details=' + encodeURIComponent(desc(b));
+}
+const ie = s => String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+function ics() {
+  const n = +PREF.aviso, st = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, ''), tr = n === 0 ? 'PT9H' : `-P${n - 1}DT15H`;
+  const al = (t, d) => ['BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + ie(d), 'TRIGGER:' + t, 'END:VALARM'];
+  const ev = S.bills.map(b => {
+    const d = nextDue(b), e = new Date(d); e.setDate(e.getDate() + 1);
+    return ['BEGIN:VEVENT', 'UID:conta-' + b.id + '@contas-do-mes', 'DTSTAMP:' + st, 'DTSTART;VALUE=DATE:' + ymd(d), 'DTEND;VALUE=DATE:' + ymd(e), 'RRULE:' + rrule(b), 'SUMMARY:' + ie(ttl(b)), 'DESCRIPTION:' + ie(desc(b)), 'TRANSP:TRANSPARENT',
+      ...al(tr, n ? `${b.name} vence em ${n} dia(s)` : `${b.name} vence hoje`), ...(n ? al('PT9H', b.name + ' vence hoje') : []), 'END:VEVENT'].join('\r\n');
+  });
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Contas do Mes//PT-BR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Contas do mês', ...ev, 'END:VCALENDAR'].join('\r\n');
+}
+
+// ---------- aviso rápido ----------
+let tt;
+function toast(m, undo) { $('tmsg').textContent = m; $('undo').hidden = !undo; undoState = undo || null; $('toast').classList.add('on'); clearTimeout(tt); tt = setTimeout(() => $('toast').classList.remove('on'), 4500); }
+$('undo').onclick = () => { if (undoState) { S.bills = undoState.bills; S.paid = undoState.paid; S.sample = undoState.sample; undoState = null; render(); gravar({ bills: S.bills, paid: S.paid, sample: S.sample }); } $('toast').classList.remove('on'); };
+const snap = () => clone({ bills: S.bills, paid: S.paid, sample: S.sample });
+
+function togglePay(id) {
+  const ym = ymOf(vy, vm); S.paid[ym] = S.paid[ym] || {};
+  const b = S.bills.find(x => x.id === id);
+  if (S.paid[ym][id]) { delete S.paid[ym][id]; render(); gravarPago(ym, id, null); toast('Marcada como não paga'); }
+  else { const v = { d: hojeStr(), by: uid || '' }; S.paid[ym][id] = v; render(); gravarPago(ym, id, v); toast(`${b ? b.name : 'Conta'}: paga ✓`); }
+}
+
+// ---------- detalhe ----------
+function openDet(id) {
+  const b = S.bills.find(x => x.id === id); if (!b) return;
+  const p = isPaid(b, ymOf(vy, vm)); const [c, t] = status(b);
+  $('det').innerHTML = `<div class="grab"></div><div class="dh">${icon(b.cat)}<div><div class="nm" style="font-size:18px">${esc(b.name)}</div><span class="tag ${c}">${esc(t)}</span></div></div>
+  <div class="dv">${brl(b.amount)}</div>
+  <div class="kv"><div><span>Vence</span><b>todo dia ${b.day}</b></div><div><span>Categoria</span><b>${esc(b.cat)}</b></div><div><span>Neste mês</span><b>${dueDate(b, vy, vm).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'long' })}</b></div>${b.note ? `<div><span>Obs.</span><b>${esc(b.note)}</b></div>` : ''}</div>
+  <button class="bt p" data-act="pay">${p ? 'Desmarcar pagamento' : 'Marcar como paga'}</button>
+  <button class="bt s" data-act="edit">Editar</button>
+  <a class="bt s" style="text-decoration:none" href="${esc(gcal(b))}" target="_blank" rel="noopener">Adicionar ao Google Agenda</a>
+  <button class="bt d" data-act="del">Excluir conta</button>`;
+  $('det').dataset.id = id; $('ovd').classList.add('on');
+}
+$('det').onclick = e => {
+  const a = e.target.closest('[data-act]'); if (!a) return; e.stopPropagation(); const id = $('det').dataset.id;
+  if (a.dataset.act === 'pay') { closeAll(); togglePay(id); }
+  if (a.dataset.act === 'edit') { closeAll(); openForm(S.bills.find(x => x.id === id)); }
+  if (a.dataset.act === 'del') {
+    const prev = snap(), b = S.bills.find(x => x.id === id);
+    S.bills = S.bills.filter(x => x.id !== id); closeAll(); render(); gravar({ bills: S.bills }); toast(`“${b.name}” excluída`, prev);
+  }
+};
+
+// ---------- formulário ----------
+function drawCats() { $('cg').innerHTML = Object.keys(CATS).map(c => `<button type="button" data-cat="${c}" aria-pressed="${c === formCat}">${icon(c)}${c}</button>`).join(''); }
+$('cg').onclick = e => { const b = e.target.closest('[data-cat]'); if (b) { e.stopPropagation(); formCat = b.dataset.cat; drawCats(); } };
+function openForm(b) {
+  editId = b ? b.id : null; $('ft').textContent = b ? 'Editar conta' : 'Nova conta';
+  $('f-nome').value = b ? b.name : ''; $('f-val').value = b ? b.amount.toFixed(2).replace('.', ',') : ''; $('f-dia').value = b ? b.day : ''; $('f-obs').value = b ? b.note : '';
+  formCat = b ? b.cat : 'Moradia'; drawCats(); $('ovf').classList.add('on');
+  if (!b) setTimeout(() => $('f-nome').focus(), 250);
+}
+const closeAll = () => { $('ovf').classList.remove('on'); $('ovd').classList.remove('on'); };
+for (const o of [$('ovf'), $('ovd')]) o.addEventListener('click', e => { if (e.target === o) closeAll(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); if (e.key === 'Enter' && e.target.matches('[data-open]')) openDet(e.target.dataset.open); });
+$('cancel').onclick = closeAll; $('add').onclick = () => openForm(null);
+$('form').onsubmit = e => {
+  e.preventDefault();
+  let raw = $('f-val').value.replace(/[^\d,.]/g, ''); raw = raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw;
+  const v = parseFloat(raw), d = parseInt($('f-dia').value, 10);
+  if (!(v >= 0) || !(d >= 1 && d <= 31)) { toast('Confira o valor e o dia (1 a 31).'); return; }
+  const b = { id: editId || ('c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5)), name: $('f-nome').value.trim(), amount: Math.round(v * 100) / 100, day: d, cat: formCat, note: $('f-obs').value.trim() };
+  if (editId) S.bills = S.bills.map(x => x.id === editId ? b : x); else S.bills.push(b);
+  closeAll(); render(); gravar({ bills: S.bills }); toast(editId ? 'Conta atualizada' : 'Conta adicionada');
+};
+
+// ---------- cliques gerais ----------
+document.querySelector('.app').addEventListener('click', e => {
+  const p = e.target.closest('[data-pay]'); if (p) { togglePay(p.dataset.pay); return; }
+  const o = e.target.closest('[data-open]'); if (o) { openDet(o.dataset.open); return; }
+  const d = e.target.closest('[data-day]'); if (d) { const n = +d.dataset.day; selDay = selDay === n ? null : n; render(); return; }
+  const a = e.target.closest('[data-av]'); if (a) { PREF.aviso = +a.dataset.av; savePref(); render(); return; }
+  const f = e.target.closest('[data-f]'); if (f) setFilt(f.dataset.f);
+});
+function setFilt(v) { filt = v; for (const x of document.querySelectorAll('[data-f]')) x.setAttribute('aria-pressed', x.dataset.f === v); render(); }
+$('late').onclick = () => { setFilt('apagar'); location.hash = 'contas'; };
+$('prev').onclick = () => { vm--; if (vm < 0) { vm = 11; vy--; } selDay = null; render(); };
+$('next').onclick = () => { vm++; if (vm > 11) { vm = 0; vy++; } selDay = null; render(); };
+$('clr').onclick = () => { const prev = snap(); S.bills = []; S.paid = {}; S.sample = false; render(); gravar({ bills: [], paid: {}, sample: false }); toast('Exemplos apagados', prev); };
+$('ics').onclick = () => {
+  if (!S.bills.length) { toast('Cadastre contas primeiro.'); return; }
+  const blob = new Blob([ics()], { type: 'text/calendar' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'contas-do-mes.ics';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+};
+$('exp').onclick = async () => {
+  const txt = JSON.stringify({ app: 'contas-do-mes', bills: S.bills, paid: S.paid });
+  try { await navigator.clipboard.writeText(txt); toast('Backup copiado. Guarde nas Notas, por exemplo.'); }
+  catch (e) { $('imp').value = txt; toast('Copie o texto que apareceu na caixa.'); }
+};
+$('impb').onclick = () => {
+  let d; try { d = JSON.parse($('imp').value.trim()); } catch (e) { toast('Backup inválido.'); return; }
+  if (!d || !Array.isArray(d.bills)) { toast('Backup inválido.'); return; }
+  const bills = d.bills.filter(b => b && b.name && b.day).map(b => ({ id: String(b.id || ('c' + Math.random().toString(36).slice(2))), name: String(b.name).slice(0, 80), amount: +b.amount || 0, day: Math.min(31, Math.max(1, parseInt(b.day, 10) || 1)), cat: CATS[b.cat] ? b.cat : 'Outros', note: String(b.note || '').slice(0, 200) }));
+  const prev = snap(); S.bills = bills; S.paid = (d.paid && typeof d.paid === 'object') ? d.paid : {}; S.sample = false;
+  $('imp').value = ''; render(); gravar({ bills: S.bills, paid: S.paid, sample: false }); toast(`${bills.length} contas importadas`, prev); location.hash = 'inicio';
+};
+let nomeT;
+$('f-meunome').oninput = () => {
+  clearTimeout(nomeT); nomeT = setTimeout(() => {
+    if (modo !== 'nuvem' || !uid) return; const v = $('f-meunome').value.trim().slice(0, 30);
+    S.membros = { ...(S.membros || {}), [uid]: v }; F.updateDoc(ref, new F.FieldPath('membros', uid), v).catch(() => toast('Não salvou o nome.'));
+  }, 700);
+};
+
+// ---------- atualiza a data quando o app volta do segundo plano ----------
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  const n = new Date(), t = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+  if (t.getTime() !== today.getTime()) { today = t; render(); }
+});
+
+// ---------- inicialização ----------
+$('ver').textContent = 'Contas do Mês · versão ' + VERSAO;
+route();
+
+async function iniciarNuvem() {
+  $('sync').textContent = 'Conectando…';
+  // Firebase 10.14.1 empacotado em vendor/firebase.js (ver CLAUDE.md para regenerar).
+  const fb = await import('./vendor/firebase.js'); const a = fb, fs = fb;
+  const fapp = fb.initializeApp(firebaseConfig);
+  auth = a.getAuth(fapp);
+  await a.setPersistence(auth, a.browserLocalPersistence).catch(() => { });
+  let db; try { db = fs.initializeFirestore(fapp, { localCache: fs.persistentLocalCache() }); } catch (e) { db = fs.getFirestore(fapp); }
+  F = { updateDoc: fs.updateDoc, FieldPath: fs.FieldPath, deleteField: fs.deleteField };
+  ref = fs.doc(db, 'casas', CASA || 'principal');
+  let parar = null;
+  a.onAuthStateChanged(auth, user => {
+    if (parar) { parar(); parar = null; }
+    if (!user) { uid = null; S = { bills: [], paid: {}, membros: {}, sample: false }; render(); $('login').hidden = false; $('sync').textContent = 'Desconectado'; return; }
+    uid = user.uid; $('login').hidden = true; $('sync').textContent = 'Carregando contas…';
+    let criado = false;
+    parar = fs.onSnapshot(ref, { includeMetadataChanges: true }, sn => {
+      if (!sn.exists()) {
+        if (sn.metadata.fromCache || criado) return; criado = true;
+        fs.setDoc(ref, { bills: [], paid: {}, membros: {}, sample: false }, { merge: true }).catch(() => toast('Sem permissão. Confira as regras do Firebase.'));
+        return;
+      }
+      const d = sn.data();
+      S = { bills: Array.isArray(d.bills) ? d.bills : [], paid: d.paid || {}, membros: d.membros || {}, sample: !!d.sample };
+      render();
+      $('sync').textContent = sn.metadata.fromCache ? 'Sem internet · mostrando o último salvo' : (sn.metadata.hasPendingWrites ? 'Salvando…' : 'Sincronizado');
+    }, e => { $('sync').textContent = e && e.code === 'permission-denied' ? 'Sem acesso: e-mail não autorizado' : 'Erro de conexão'; });
+  });
+  const erros = { 'auth/invalid-credential': 'E-mail ou senha incorretos.', 'auth/wrong-password': 'E-mail ou senha incorretos.', 'auth/user-not-found': 'E-mail ou senha incorretos.', 'auth/invalid-email': 'E-mail inválido.', 'auth/too-many-requests': 'Muitas tentativas. Aguarde um pouco.', 'auth/network-request-failed': 'Sem internet.' };
+  $('lform').onsubmit = async e => {
+    e.preventDefault(); $('lerr').textContent = ''; $('lbtn').disabled = true; $('lbtn').textContent = 'Entrando…';
+    try { await a.signInWithEmailAndPassword(auth, $('l-email').value.trim(), $('l-senha').value); $('l-senha').value = ''; }
+    catch (err) { $('lerr').textContent = erros[err.code] || 'Não foi possível entrar.'; }
+    $('lbtn').disabled = false; $('lbtn').textContent = 'Entrar';
+  };
+  $('esqueci').onclick = async () => {
+    const em = $('l-email').value.trim(); if (!em) { $('lerr').textContent = 'Digite seu e-mail acima primeiro.'; return; }
+    try { await a.sendPasswordResetEmail(auth, em); $('lerr').textContent = 'Enviamos um link para redefinir a senha.'; }
+    catch (err) { $('lerr').textContent = erros[err.code] || 'Não foi possível enviar.'; }
+  };
+  $('sair').onclick = () => a.signOut(auth);
+}
+
+if (firebaseConfig && firebaseConfig.apiKey) {
+  modo = 'nuvem'; render();
+  iniciarNuvem().catch(() => { $('sync').textContent = 'Sem internet para conectar'; });
+} else {
+  modo = 'local'; carregarLocal(); render(); $('sync').textContent = 'Salvo neste aparelho';
+}
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => { });
