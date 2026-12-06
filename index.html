@@ -99,7 +99,13 @@
       <div><label for="f-dia">Vence todo dia</label><input id="f-dia" type="number" inputmode="numeric" min="1" max="31" required placeholder="10"></div>
     </div>
     <span class="lbl">Categoria</span><div class="cg" id="cg"></div>
-    <label class="swr" for="f-rec"><span><b>Repetir todo mês</b><small id="f-rech"></small></span><input type="checkbox" id="f-rec" role="switch"><i></i></label>
+    <span class="lbl">Repetição</span>
+    <div class="seg" id="f-modo" role="group" aria-label="Repetição" style="margin:6px 0 0"><button type="button" data-mode="unica" aria-pressed="true">Só este mês</button><button type="button" data-mode="mensal" aria-pressed="false">Todo mês</button><button type="button" data-mode="parc" aria-pressed="false">Parcelado</button></div>
+    <div class="fr" id="f-parc" hidden>
+      <div><label for="f-pn">Nº de parcelas</label><input id="f-pn" type="number" inputmode="numeric" min="2" max="120" placeholder="10"></div>
+      <div><label for="f-pk">Parcela deste mês</label><input id="f-pk" type="number" inputmode="numeric" min="1" max="120" value="1"></div>
+    </div>
+    <p class="hint" id="f-rech"></p>
     <label for="f-obs">Observação</label><input id="f-obs" placeholder="Opcional: débito automático, código…" autocomplete="off">
     <button class="bt p" type="submit" style="margin-top:18px">Salvar</button>
     <button class="bt s" type="button" id="cancel">Cancelar</button>

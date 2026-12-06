@@ -123,3 +123,5 @@ textarea{font:13px/1.4 ui-monospace,monospace;width:100%;min-height:110px;paddin
 .swr input:checked+i{background:var(--pri)}.swr input:checked+i::after{transform:translateX(20px)}
 .swr input:focus-visible+i{outline:3px solid var(--pri);outline-offset:2px}
 .nm .rec{width:14px;height:14px;margin-left:6px;vertical-align:-1px;fill:none;stroke:var(--mute);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.hint{margin:8px 2px 0;font-size:13px;color:var(--mute)}
+.nm .pc{display:inline-block;margin-left:6px;font:600 11px Inter,sans-serif;color:var(--pri);background:var(--pri2);border-radius:6px;padding:1px 6px;vertical-align:1px}
