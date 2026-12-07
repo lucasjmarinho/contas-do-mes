@@ -4,7 +4,7 @@ App (PWA) de contas mensais de um casal, em português do Brasil. Publicado no G
 a partir da branch `main` (raiz). Não há etapa de build: os arquivos são servidos como estão.
 
 ## Arquivos
-- `index.html` — estrutura das telas (abas Início, Contas, Calendário, Ajustes; login). O Início mostra um resumo
+- `index.html` — estrutura das telas (abas Início, Contas [com Entradas e Calendário], Compras, Ajustes; login). O Início mostra um resumo
   (`#rs`: balanço, maior gasto, comparação com o mês anterior); cada linha abre numa janela o conteúdo de `#extras` (oculto).
 - `styles.css` — visual "Oceano" (Poppins; topo em degradê #1864ab→#0c8599, que vira #141a4a→#5f3dc4
   à noite via classe `noite` no `<html>`, das 18h às 5h; cartão laranja "Vence hoje"; próximas contas em
@@ -32,6 +32,7 @@ bills:   [{ id, name, amount, day (1–31), cat, note, quem?, rec, start?, end?,
          //   from: mês em que a conta entrou no app — parcelas anteriores não aparecem
 paid:    { "AAAA-MM": { <billId>: { d: "AAAA-MM-DD", by: <uid> } } }
 incomes: [{ id, name, amount, day, note, quem?, rec, start?, end?, ym?, vals? }]   // entradas (salário, extra); mesma regra de repetição
+compras: [{ id, name, amount (0 = sem valor), prio: urg|logo|dia, quem, note, criado: AAAA-MM-DD, done?: AAAA-MM-DD }]  // lembretes, fora do balanço
 pessoas: ["Nome", …]   // pessoas da casa (Ajustes); quem = um desses nomes, vazio = da casa (dos dois)
 membros: { <uid>: "Nome" }
 sample:  boolean (contas de exemplo)
@@ -45,8 +46,8 @@ Importar (Ajustes): backup completo substitui tudo; JSON com `"modo": "adicionar
 com ids novos (usado para cadastrar contas em lote sem colocar dados pessoais no repositório público).
 
 ## Lembretes
-O app não envia notificações próprias. Gera um `.ics` com eventos mensais (RRULE) e alarmes
-(VALARM) para o calendário do iPhone, e links do Google Agenda.
+O app não envia notificações próprias. No iPhone (detectado pelo navegador) gera um `.ics` com eventos mensais (RRULE) e alarmes
+(VALARM) para o calendário do iPhone; no Android mostra links da Google Agenda; no computador, os dois.
 
 ## Testar localmente
 `python3 -m http.server` na raiz e abrir `http://localhost:8000` (módulos ES exigem http).

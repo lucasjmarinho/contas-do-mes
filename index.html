@@ -63,19 +63,25 @@ var hh = new Date().getHours(); if (hh >= 18 || hh < 5) document.documentElement
     <div class="busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="busca" type="search" placeholder="Buscar conta ou entrada" autocomplete="off" enterkeyhint="search" aria-label="Buscar"><button id="buscax" type="button" aria-label="Limpar busca" hidden>×</button></div>
     <div id="bres" hidden></div>
     <div id="vcw">
-    <div class="seg tipo" id="tipoc" role="group" aria-label="Ver"><button data-tc="contas" aria-pressed="true">Contas a pagar</button><button data-tc="entradas" aria-pressed="false">Entradas</button></div>
+    <div class="seg tipo" id="tipoc" role="group" aria-label="Ver"><button data-tc="contas" aria-pressed="true">Contas</button><button data-tc="entradas" aria-pressed="false">Entradas</button><button data-tc="calendario" aria-pressed="false">Calendário</button></div>
     <div id="vc-entradas" hidden><div class="entot" id="entot"></div><div class="list" id="ent"></div></div>
     <div id="vc-contas">
     <div class="seg" role="group" aria-label="Filtro"><button data-f="todas" aria-pressed="true">Todas</button><button data-f="apagar" aria-pressed="false">A pagar</button><button data-f="pagas" aria-pressed="false">Pagas</button></div>
     <div class="list" id="all"></div>
     </div>
-    </div>
-  </section>
-
-  <section id="v-calendario" hidden>
+    <div id="vc-cal" hidden>
     <div class="cal"><div class="g" id="cal"></div></div>
     <h2 id="dayt">Neste mês</h2>
     <div class="list" id="dayl"></div>
+    </div>
+    </div>
+  </section>
+
+  <section id="v-compras" hidden>
+    <div class="ctop" id="ctop"></div>
+    <div class="list" id="cl"></div>
+    <h2 id="cdt" hidden><button class="exp" id="cdbtn"></button></h2>
+    <div class="list" id="cd" hidden></div>
   </section>
 
   <section id="v-ajustes" hidden>
@@ -99,17 +105,18 @@ var hh = new Date().getHours(); if (hh >= 18 || hh < 5) document.documentElement
       <div class="seg" id="tema" role="group" aria-label="Tema" style="margin:0"><button type="button" data-tema="sistema">Sistema</button><button type="button" data-tema="claro">Claro</button><button type="button" data-tema="escuro">Escuro</button></div>
     </div>
     <div class="set">
-      <h2 style="margin-top:0">Me avisar</h2>
+      <h2 style="margin-top:0" id="avt">Me avisar</h2>
+      <div id="av-ios">
       <p>O calendário do iPhone avisa antes de cada vencimento, todo mês. Esta escolha vale só para este aparelho.</p>
       <div class="opts" id="opts"></div>
       <button class="bt p" id="ics">Adicionar ao calendário do iPhone</button>
       <div class="step"><b>1</b><span>Toque no botão acima.</span></div>
       <div class="step"><b>2</b><span>Na tela que abrir, toque em “Adicionar tudo”.</span></div>
-    </div>
-    <div class="set">
-      <h2 style="margin-top:0">Google Agenda</h2>
-      <p>Para quem usa Google Agenda: toque em cada conta.</p>
+      </div>
+      <div id="av-and">
+      <p id="av-andp">Toque em cada conta para salvar na Google Agenda deste aparelho. Ela repete todo mês e a agenda avisa no dia.</p>
       <div class="gl" id="gl"></div>
+      </div>
     </div>
     <div class="set">
       <h2 style="margin-top:0">Backup</h2>

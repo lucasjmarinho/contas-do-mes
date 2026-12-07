@@ -276,3 +276,10 @@ section.entra :is(.pc,.it,.pg,.set):nth-child(6){animation-delay:.2s}section.ent
 .rl:first-child{border-top:0}.rl:is(:active,.toque){background-color:var(--toque)}
 .rl i{width:10px;height:10px;border-radius:50%}.rl .a{display:block;font-size:15px}.rl small{color:var(--mute);font-size:12px}.rl em{font-style:normal;color:var(--mute);font-size:20px}
 #det .bal,#det .hist,#det .cats{margin-top:0}
+/* compras futuras */
+.ctop{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px;margin-bottom:14px}
+.ctop span{display:block;font-size:13px;color:var(--mute)}.ctop b{display:block;font-size:28px;font-weight:800;letter-spacing:-.5px}.ctop small{color:var(--mute);font-size:13px}
+.ctop p{margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:12px;color:var(--mute)}
+.cnote{font-size:12px;color:var(--mute);margin-top:4px;overflow-wrap:anywhere}
+#cdt{margin-top:22px}
+#det input{width:100%}
