@@ -1,6 +1,6 @@
 // Service worker: deixa o app abrir sem internet e se atualizar sozinho.
 // Ao mudar arquivos do app, aumente a VERSAO para forçar a atualização nos celulares.
-const VERSAO = 'contas-v1.10.0';
+const VERSAO = 'contas-v1.12.0';
 const BASE = ['./', 'index.html', 'styles.css', 'app.js', 'firebase-config.js', 'manifest.webmanifest',
   'vendor/firebase.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 

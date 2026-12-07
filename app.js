@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.10.0';
+const VERSAO = '1.12.0';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -201,6 +201,15 @@ function drawBusca() {
 }
 $('busca').addEventListener('input', drawBusca);
 $('buscax').onclick = () => { $('busca').value = ''; drawBusca(); $('busca').focus(); };
+// Seletor de mês (tocando no nome do mês).
+let pickY = vy;
+function openMes() {
+  const ini = inicioApp(), hoje = ymOf(today.getFullYear(), today.getMonth());
+  $('det').innerHTML = `<div class="grab"></div><div class="pmh"><button data-py="-1" aria-label="Ano anterior">‹</button><b>${pickY}</b><button data-py="1" aria-label="Próximo ano">›</button></div>
+  <div class="pmg">${MES.map((n, i) => { const ym = ymOf(pickY, i); return `<button data-pm="${i}" class="${ym === hoje ? 'hj0' : ''}${ym < ini ? ' vz' : ''}" aria-pressed="${pickY === vy && i === vm}">${n.slice(0, 3)}</button>`; }).join('')}</div>
+  ${ymOf(vy, vm) !== hoje ? '<button class="bt s" data-pm="hoje" style="margin-top:14px">Voltar para o mês atual</button>' : ''}`;
+  $('det').dataset.modo = 'mes'; $('ovd').classList.add('on');
+}
 const LIM = 6;   // quantos cartões de "Próximas contas" aparecem antes de "Ver mais"
 // Folha com as contas e entradas de uma pessoa no mês (tocando no balanço).
 function openPessoa(q) {
@@ -412,6 +421,10 @@ function openInc(id) {
   $('det').dataset.id = id; $('det').dataset.modo = 'inc'; $('ovd').classList.add('on');
 }
 $('det').onclick = e => {
+  if ($('det').dataset.modo === 'mes') {
+    const py = e.target.closest('[data-py]'); if (py) { e.stopPropagation(); pickY += +py.dataset.py; openMes(); return; }
+    const pm = e.target.closest('[data-pm]'); if (pm) { e.stopPropagation(); if (pm.dataset.pm === 'hoje') { vy = today.getFullYear(); vm = today.getMonth(); } else { vy = pickY; vm = +pm.dataset.pm; } selDay = null; closeAll(); render(); return; }
+  }
   if ($('det').dataset.modo === 'pessoa') {
     const q = $('det').dataset.pessoa, pay = e.target.closest('[data-pay]');
     if (pay) { e.stopPropagation(); togglePay(pay.dataset.pay); openPessoa(q); return; }
@@ -492,8 +505,35 @@ function openForm(b, tipo, vq) {
   if (vq === 'mes') setTimeout(() => { $('f-val').focus(); $('f-val').select(); }, 250);
 }
 const closeAll = () => { $('ovf').classList.remove('on'); $('ovd').classList.remove('on'); };
+// Arrastar a janela para baixo (pela barrinha do topo, ou com o conteúdo já no topo) fecha.
+function arrastarFecha(sh) {
+  let y0 = null, dy = 0, t0 = 0, ativo = false;
+  sh.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || e.target.closest('input, textarea')) { y0 = null; return; }
+    const topo = e.touches[0].clientY - sh.getBoundingClientRect().top < 48;
+    if (sh.scrollTop > 0 && !topo) { y0 = null; return; }
+    y0 = e.touches[0].clientY; dy = 0; t0 = Date.now(); ativo = false;
+  }, { passive: true });
+  sh.addEventListener('touchmove', e => {
+    if (y0 == null) return; const d = e.touches[0].clientY - y0;
+    if (!ativo) { if (d > 8) { ativo = true; sh.style.transition = 'none'; } else { if (d < -8) y0 = null; return; } }
+    dy = Math.max(0, d); sh.style.transform = `translateY(${dy}px)`; sh.parentElement.style.background = `rgba(10,13,24,${Math.max(0, .5 - dy / 800)})`; e.preventDefault();
+  }, { passive: false });
+  const fim = () => {
+    if (y0 == null || !ativo) { y0 = null; return; } y0 = null; ativo = false;
+    sh.style.transition = ''; sh.parentElement.style.background = '';
+    const vel = dy / Math.max(1, Date.now() - t0);
+    if (dy > 120 || (vel > .5 && dy > 40)) { sh.style.transform = 'translateY(105%)'; closeAll(); setTimeout(() => { sh.style.transform = ''; }, 320); }
+    else sh.style.transform = '';
+  };
+  sh.addEventListener('touchend', fim); sh.addEventListener('touchcancel', fim);
+}
+arrastarFecha($('det')); arrastarFecha($('form'));
+// Cor ao tocar: o iPhone só aplica :active com um ouvinte de toque; a classe "toque" segura a cor um instante.
+document.addEventListener('touchstart', () => { }, { passive: true });
+document.addEventListener('click', e => { const el = e.target.closest('button, a, [role=button]'); if (!el) return; el.classList.add('toque'); setTimeout(() => el.classList.remove('toque'), 300); }, true);
 for (const o of [$('ovf'), $('ovd')]) o.addEventListener('click', e => { if (e.target === o) closeAll(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); if (e.key === 'Enter' && e.target.matches('[data-open]')) openDet(e.target.dataset.open); if (e.key === 'Enter' && e.target.matches('[data-inc]')) openInc(e.target.dataset.inc); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); if (e.key === 'Enter' && e.target.matches('[data-mesp]')) { pickY = vy; openMes(); } if (e.key === 'Enter' && e.target.matches('[data-open]')) openDet(e.target.dataset.open); if (e.key === 'Enter' && e.target.matches('[data-inc]')) openInc(e.target.dataset.inc); });
 $('cancel').onclick = closeAll; $('add').onclick = () => openForm(null, location.hash === '#contas' && tipoC === 'entradas' ? 'entrada' : 'conta');
 $('form').onsubmit = e => {
   e.preventDefault();
@@ -559,6 +599,7 @@ document.querySelector('.app').addEventListener('click', e => {
   const ic = e.target.closest('[data-inc]'); if (ic) { openInc(ic.dataset.inc); return; }
   if (e.target.closest('[data-novaent]')) { openForm(null, 'entrada'); return; }
   const tc = e.target.closest('[data-tc]'); if (tc) { tipoC = tc.dataset.tc; render(); return; }
+  if (e.target.closest('[data-mesp]')) { pickY = vy; openMes(); return; }
   const hs = e.target.closest('[data-hist]'); if (hs) { histSel = hs.dataset.hist; drawHist(); return; }
   const im = e.target.closest('[data-irmes]'); if (im) { const [y, m] = im.dataset.irmes.split('-').map(Number); vy = y; vm = m - 1; selDay = null; render(); scrollTo({ top: 0, behavior: 'smooth' }); return; }
   const pe = e.target.closest('[data-pessoa]'); if (pe) { openPessoa(pe.dataset.pessoa); return; }
