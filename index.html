@@ -51,16 +51,21 @@ var hh = new Date().getHours(); if (hh >= 18 || hh < 5) document.documentElement
     <button class="mais" id="upmais" hidden></button>
     <h2 id="pgt"><button class="exp" id="pgbtn" aria-expanded="false"></button></h2>
     <div class="list" id="pg"></div>
+    <div id="histw"><h2>Últimos meses</h2><div class="hist" id="hist"></div></div>
     <h2 id="cath">Para onde vai o dinheiro</h2>
     <div class="cats" id="catb"><div class="stk" id="stk"></div><div class="lg" id="lg"></div></div>
   </section>
 
   <section id="v-contas" hidden>
+    <div class="busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="busca" type="search" placeholder="Buscar conta ou entrada" autocomplete="off" enterkeyhint="search" aria-label="Buscar"><button id="buscax" type="button" aria-label="Limpar busca" hidden>×</button></div>
+    <div id="bres" hidden></div>
+    <div id="vcw">
     <div class="seg tipo" id="tipoc" role="group" aria-label="Ver"><button data-tc="contas" aria-pressed="true">Contas a pagar</button><button data-tc="entradas" aria-pressed="false">Entradas</button></div>
     <div id="vc-entradas" hidden><div class="entot" id="entot"></div><div class="list" id="ent"></div></div>
     <div id="vc-contas">
     <div class="seg" role="group" aria-label="Filtro"><button data-f="todas" aria-pressed="true">Todas</button><button data-f="apagar" aria-pressed="false">A pagar</button><button data-f="pagas" aria-pressed="false">Pagas</button></div>
     <div class="list" id="all"></div>
+    </div>
     </div>
   </section>
 
@@ -128,6 +133,7 @@ var hh = new Date().getHours(); if (hh >= 18 || hh < 5) document.documentElement
       <div><label for="f-val">Valor</label><input id="f-val" inputmode="decimal" required placeholder="R$ 0,00" autocomplete="off"></div>
       <div><label for="f-dia">Vence todo dia</label><input id="f-dia" type="number" inputmode="numeric" min="1" max="31" required placeholder="10"></div>
     </div>
+    <div id="f-valqw" hidden><span class="lbl">O novo valor vale para</span><div class="seg" id="f-valq" role="group" aria-label="Valor vale para" style="margin:6px 0 0"><button type="button" data-vq="mes" aria-pressed="false" id="f-vqmes">Só este mês</button><button type="button" data-vq="todos" aria-pressed="true">Todos os meses</button></div><p class="hint" id="f-vqh"></p></div>
     <div id="f-catw"><span class="lbl">Categoria</span><div class="cg" id="cg"></div></div>
     <div id="f-quemw"><span class="lbl" id="f-quemt">De quem é</span><div class="opts" id="f-quem" style="margin-top:6px"></div></div>
     <span class="lbl">Repetição</span>

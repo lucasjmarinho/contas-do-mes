@@ -3,13 +3,14 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.9.0';
+const VERSAO = '1.10.0';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const MES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const pad = n => String(n).padStart(2, '0');
 const ymOf = (y, m) => y + '-' + pad(m + 1);
+const ymOk = v => /^\d{4}-\d{2}$/.test(v);
 const dim = (y, m) => new Date(y, m + 1, 0).getDate();
 const hojeStr = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
 let today = new Date(); today = new Date(today.getFullYear(), today.getMonth(), today.getDate());
@@ -102,9 +103,12 @@ const dueDate = (b, y, m) => new Date(y, m, Math.min(b.day, dim(y, m)));
 // rec === false → aparece só no mês `ym`. Contas antigas (sem `rec`) são recorrentes.
 const isRec = b => b.rec !== false;
 const visivel = (b, ym) => isRec(b) ? ((!b.start || b.start <= ym) && (!b.from || b.from <= ym) && (!b.end || ym <= b.end)) : b.ym === ym;
-const doMes = (y, m) => { const ym = ymOf(y, m); return S.bills.filter(b => visivel(b, ym)); };
+// vals: { "AAAA-MM": valor } — valor diferente só naquele mês (luz, água, cartão…).
+const temVal = (b, ym) => !!(b.vals && typeof b.vals[ym] === 'number');
+const comVal = ym => b => temVal(b, ym) ? { ...b, amount: b.vals[ym], base: b.amount } : b;
+const doMes = (y, m) => { const ym = ymOf(y, m); return S.bills.filter(b => visivel(b, ym)).map(comVal(ym)); };
 // Entradas (salários e rendas extras) seguem a mesma regra de repetição das contas.
-const entMes = (y, m) => { const ym = ymOf(y, m); return (S.incomes || []).filter(b => visivel(b, ym)).sort((a, b) => a.day - b.day || a.name.localeCompare(b.name)); };
+const entMes = (y, m) => { const ym = ymOf(y, m); return (S.incomes || []).filter(b => visivel(b, ym)).map(comVal(ym)).sort((a, b) => a.day - b.day || a.name.localeCompare(b.name)); };
 const pessoas = () => (S.pessoas || []).filter(Boolean);
 // De quem é: um nome da lista de pessoas; vazio = da casa (dos dois).
 const quemDe = b => b.quem && pessoas().includes(b.quem) ? b.quem : '';
@@ -139,9 +143,9 @@ function status(b) {
 // ---------- desenho ----------
 const row = b => {
   const p = isPaid(b, ymOf(vy, vm)); const [c, t] = status(b);
-  return `<div class="it${p ? ' paid' : ''}" data-open="${esc(b.id)}" role="button" tabindex="0">${icon(b.cat)}<div><div class="nm">${esc(b.name)}${isParc(b) ? `<small class="pc">${parcN(b, ymOf(vy, vm))}/${b.parc}</small>` : isRec(b) ? REC : ''}</div><span class="tag ${c}">${esc(t)}</span>${quemDe(b) ? `<span class="qm" style="color:${corQuem(quemDe(b))}">${esc(quemDe(b))}</span>` : ''}</div><div class="amt">${brl(b.amount)}</div><button class="ck" data-pay="${esc(b.id)}" aria-label="${p ? 'Desmarcar' : 'Marcar como paga'}: ${esc(b.name)}">${CK}</button></div>`;
+  return `<div class="it${p ? ' paid' : ''}" data-open="${esc(b.id)}" role="button" tabindex="0">${icon(b.cat)}<div><div class="nm">${esc(b.name)}${isParc(b) ? `<small class="pc">${parcN(b, ymOf(vy, vm))}/${b.parc}</small>` : isRec(b) ? REC : ''}</div><span class="tag ${c}">${esc(t)}</span>${quemDe(b) ? `<span class="qm" style="color:${corQuem(quemDe(b))}">${esc(quemDe(b))}</span>` : ''}</div><div class="amt">${brl(b.amount)}${b.base != null ? '<small>só este mês</small>' : ''}</div><button class="ck" data-pay="${esc(b.id)}" aria-label="${p ? 'Desmarcar' : 'Marcar como paga'}: ${esc(b.name)}">${CK}</button></div>`;
 };
-const rowInc = b => `<div class="it inc" data-inc="${esc(b.id)}" role="button" tabindex="0"><span class="ic" style="color:#2b8a3e;background:light-dark(#dff5e3,#16321f)"><svg viewBox="0 0 24 24">${P.entrada}</svg></span><div><div class="nm">${esc(b.name)}${isRec(b) ? REC : ''}</div><span class="tag ok">${isRec(b) ? 'Todo mês' : 'Extra'} · dia ${Math.min(b.day, dim(vy, vm))}</span>${quemDe(b) ? `<span class="qm" style="color:${corQuem(quemDe(b))}">${esc(quemDe(b))}</span>` : ''}</div><div class="amt pos">+ ${brl(b.amount)}</div></div>`;
+const rowInc = b => `<div class="it inc" data-inc="${esc(b.id)}" role="button" tabindex="0"><span class="ic" style="color:#2b8a3e;background:light-dark(#dff5e3,#16321f)"><svg viewBox="0 0 24 24">${P.entrada}</svg></span><div><div class="nm">${esc(b.name)}${isRec(b) ? REC : ''}</div><span class="tag ok">${isRec(b) ? 'Todo mês' : 'Extra'} · dia ${Math.min(b.day, dim(vy, vm))}</span>${quemDe(b) ? `<span class="qm" style="color:${corQuem(quemDe(b))}">${esc(quemDe(b))}</span>` : ''}</div><div class="amt pos">+ ${brl(b.amount)}${b.base != null ? '<small>só este mês</small>' : ''}</div></div>`;
 const sorted = () => doMes(vy, vm).sort((a, b) => a.day - b.day || a.name.localeCompare(b.name));
 
 // Anima o número do topo do valor antigo até o novo.
@@ -159,6 +163,44 @@ function animarEntrada(v) {
   clearTimeout(sec._t); sec._t = setTimeout(() => sec.classList.remove('entra'), 1200);
   if (v === 'inicio') { const h = $('hero'); h.classList.remove('anima'); void h.offsetWidth; h.classList.add('anima'); clearTimeout(h._t); h._t = setTimeout(() => h.classList.remove('anima'), 1600); }
 }
+// Primeiro mês com dados no app (para o gráfico e a busca não inventarem meses antigos).
+function inicioApp() {
+  let m = ymOf(today.getFullYear(), today.getMonth());
+  for (const b of [...S.bills, ...(S.incomes || [])]) { const x = isRec(b) ? (b.from && (!b.start || b.from > b.start) ? b.from : b.start) : b.ym; if (x && x < m) m = x; }
+  for (const k of Object.keys(S.paid || {})) if (ymOk(k) && k < m) m = k;
+  return m;
+}
+let histSel = null;
+function drawHist() {
+  const fim = ymOf(vy, vm), ini = inicioApp(), meses = [];
+  for (let i = 5; i >= 0; i--) { const ym = ymAdd(fim, -i); if (ym >= ini) meses.push(ym); }
+  const dados = meses.map(ym => { const [y, m] = ym.split('-').map(Number); const bs = doMes(y, m - 1); return { ym, m: m - 1, e: entMes(y, m - 1).reduce((a, b) => a + b.amount, 0), c: bs.reduce((a, b) => a + b.amount, 0), p: bs.filter(b => isPaid(b, ym)).reduce((a, b) => a + b.amount, 0) }; });
+  $('histw').hidden = !dados.some(d => d.e || d.c);
+  if ($('histw').hidden) return;
+  if (!histSel || !meses.includes(histSel)) histSel = fim;
+  const mx = Math.max(...dados.map(d => Math.max(d.e, d.c)), 1), sel = dados.find(d => d.ym === histSel);
+  const curta = n => n >= 1000 ? (n / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil' : Math.round(n).toString();
+  $('hist').innerHTML = `<div class="hlg"><span><i style="background:var(--g-ent)"></i>Entradas</span><span><i style="background:var(--g-con)"></i>Contas</span></div>
+  <div class="hcols">${dados.map(d => `<button class="hcol${d.ym === histSel ? ' on' : ''}" data-hist="${d.ym}" aria-label="${nomeMes(d.ym)}: entradas ${brl(d.e)}, contas ${brl(d.c)}"><div class="hb"><i class="e" style="height:${d.e / mx * 100}%"></i><i class="c" style="height:${d.c / mx * 100}%"></i></div><span>${MES[d.m].slice(0, 3)}</span></button>`).join('')}</div>
+  ${dados.length < 2 ? '<p class="sub hnota">O gráfico vai enchendo conforme os meses passam.</p>' : ''}
+  <div class="hdet"><b>${nomeMes(sel.ym).replace(/^./, c => c.toUpperCase())}</b><div class="bt3"><div><span>Entradas</span><b class="pos">${brl(sel.e)}</b></div><div><span>Contas</span><b>${brl(sel.c)}</b></div><div><span>${sel.e - sel.c < 0 ? 'Falta' : 'Sobra'}</span><b class="${sel.e - sel.c < 0 ? 'neg' : 'sob'}">${brl(Math.abs(sel.e - sel.c))}</b></div></div>
+  ${(() => { const i = dados.indexOf(sel), a = dados[i - 1]; if (!a || !a.c) return ''; const dif = sel.c - a.c; return `<p class="sub" style="margin:8px 0 0">${Math.abs(dif) < 0.5 ? 'Contas iguais a ' + MES[a.m] : `Contas ${dif > 0 ? 'subiram' : 'caíram'} ${brl(Math.abs(dif))} em relação a ${MES[a.m]}`}</p>`; })()}
+  ${sel.ym !== fim ? `<button class="link" data-irmes="${sel.ym}">Abrir ${MES[sel.m]} ›</button>` : ''}</div>`;
+}
+// Busca: contas e entradas por nome, observação, categoria ou pessoa, com o histórico dos últimos meses.
+const semAc = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function drawBusca() {
+  const q = semAc($('busca').value.trim()); $('buscax').hidden = !q; $('bres').hidden = !q; $('vcw').hidden = !!q;
+  if (!q) return;
+  const ok = b => [b.name, b.note, b.cat, b.quem, b.cat ? '' : 'entrada'].some(x => semAc(x).includes(q));
+  const ini = inicioApp(), fim = ymOf(vy, vm);
+  const hist = (b, conta) => { const r = []; for (let i = 5; i >= 0; i--) { const ym = ymAdd(fim, -i); if (ym < ini || !visivel(b, ym)) continue; const v = temVal(b, ym) ? b.vals[ym] : b.amount, pg = conta && isPaid(b, ym); r.push(`<span class="hc${pg ? ' p' : ''}">${MES[+ym.slice(5) - 1].slice(0, 3)} ${brl(v)}${conta ? (pg ? ' ✓' : '') : ''}</span>`); } return r.join(''); };
+  const card = (b, conta) => `<div class="it br" ${conta ? `data-open="${esc(b.id)}"` : `data-inc="${esc(b.id)}"`} role="button" tabindex="0">${conta ? icon(b.cat) : `<span class="ic" style="color:#2b8a3e;background:light-dark(#dff5e3,#16321f)"><svg viewBox="0 0 24 24">${P.entrada}</svg></span>`}<div><div class="nm">${esc(b.name)}</div><span class="sub">${conta ? '' : 'Entrada · '}${esc(repTxt(b))}${quemDe(b) ? ' · ' + esc(quemDe(b)) : ''}</span></div><div class="amt${conta ? '' : ' pos'}">${conta ? '' : '+ '}${brl(b.amount)}</div><div class="hcs">${hist(b, conta) || '<span class="sub">Não aparece nos últimos meses</span>'}</div></div>`;
+  const bs = S.bills.filter(ok), es = (S.incomes || []).filter(ok);
+  $('bres').innerHTML = bs.length + es.length ? `<p class="sub" style="margin:4px 4px 10px">${bs.length + es.length} resultado${bs.length + es.length > 1 ? 's' : ''} · valores dos últimos meses, ✓ = pago</p><div class="list">${[...bs.map(b => card(b, true)), ...es.map(b => card(b, false))].join('')}</div>` : '<div class="empty">Nada encontrado.</div>';
+}
+$('busca').addEventListener('input', drawBusca);
+$('buscax').onclick = () => { $('busca').value = ''; drawBusca(); $('busca').focus(); };
 const LIM = 6;   // quantos cartões de "Próximas contas" aparecem antes de "Ver mais"
 // Folha com as contas e entradas de uma pessoa no mês (tocando no balanço).
 function openPessoa(q) {
@@ -222,6 +264,7 @@ function render() {
     const av = ini ? `<span class="av" style="background:${by === uid ? '#1971c2' : '#c2255c'}">${esc(ini)}</span>` : `<span class="av" style="background:#099268">${CK}</span>`;
     return `<div class="pg" data-open="${esc(b.id)}" role="button" tabindex="0">${icon(b.cat)}<div><div class="nm">${esc(b.name)}</div><div class="sb">${nm ? 'Pago por ' + esc(nm) : 'Pago'} · dia ${Math.min(b.day, dim(vy, vm))}</div></div>${av}<b class="amt">${brl(b.amount)}</b></div>`;
   }).join('');
+  drawHist(); drawBusca();
   const cm = {}; for (const b of bills) cm[b.cat] = (cm[b.cat] || 0) + b.amount;
   const cs = Object.entries(cm).sort((a, b) => b[1] - a[1]);
   $('stk').innerHTML = cs.map(([k, v]) => `<i style="flex:${v};background:${cat(k)[1]}"></i>`).join('') || '<i style="flex:1;background:var(--line)"></i>';
@@ -343,12 +386,13 @@ function faltam(b) {
   return n ? `${n} parcela${n > 1 ? 's' : ''} · ${brl(n * b.amount)}` : 'Nada, tudo quitado!';
 }
 function openDet(id) {
-  const b = S.bills.find(x => x.id === id); if (!b) return;
-  const p = isPaid(b, ymOf(vy, vm)); const [c, t] = status(b);
+  const b0 = S.bills.find(x => x.id === id); if (!b0) return;
+  const ymv = ymOf(vy, vm), b = comVal(ymv)(b0), p = isPaid(b, ymv); const [c, t] = status(b);
   $('det').innerHTML = `<div class="grab"></div><div class="dh">${icon(b.cat)}<div><div class="nm" style="font-size:18px">${esc(b.name)}</div><span class="tag ${c}">${esc(t)}</span></div></div>
   <div class="dv">${brl(b.amount)}</div>
-  <div class="kv"><div><span>Repetição</span><b>${repTxt(b)}</b></div>${isParc(b) ? `<div><span>Neste mês</span><b>Parcela ${parcN(b, ymOf(vy, vm))} de ${b.parc}</b></div><div><span>Faltam pagar</span><b>${faltam(b)}</b></div>` : ''}<div><span>Vence</span><b>${isRec(b) ? 'todo dia ' + b.day : 'dia ' + b.day}</b></div><div><span>Categoria</span><b>${esc(b.cat)}</b></div>${pessoas().length ? `<div><span>De quem</span><b>${esc(quemDe(b) || 'Da casa (dos dois)')}</b></div>` : ''}<div><span>Vencimento</span><b>${dueDate(b, vy, vm).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'long' })}</b></div>${b.note ? `<div><span>Obs.</span><b>${esc(b.note)}</b></div>` : ''}</div>
+  <div class="kv">${b.base != null ? `<div><span>Valor normal</span><b>${brl(b.base)} <small class="sub">(${MES[vm]} está diferente)</small></b></div>` : ''}<div><span>Repetição</span><b>${repTxt(b)}</b></div>${isParc(b) ? `<div><span>Neste mês</span><b>Parcela ${parcN(b, ymOf(vy, vm))} de ${b.parc}</b></div><div><span>Faltam pagar</span><b>${faltam(b)}</b></div>` : ''}<div><span>Vence</span><b>${isRec(b) ? 'todo dia ' + b.day : 'dia ' + b.day}</b></div><div><span>Categoria</span><b>${esc(b.cat)}</b></div>${pessoas().length ? `<div><span>De quem</span><b>${esc(quemDe(b) || 'Da casa (dos dois)')}</b></div>` : ''}<div><span>Vencimento</span><b>${dueDate(b, vy, vm).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'long' })}</b></div>${b.note ? `<div><span>Obs.</span><b>${esc(b.note)}</b></div>` : ''}</div>
   <button class="bt p" data-act="pay">${p ? 'Desmarcar pagamento' : 'Marcar como paga'}</button>
+  ${isRec(b) ? (b.base != null ? `<button class="bt s" data-act="valnorm">Voltar ao valor normal em ${MES[vm]}</button>` : `<button class="bt s" data-act="valmes">Valor diferente só em ${MES[vm]}</button>`) : ''}
   <button class="bt s" data-act="edit">Editar</button>
   <a class="bt s" style="text-decoration:none" href="${esc(gcal(b))}" target="_blank" rel="noopener">Adicionar ao Google Agenda</a>
   ${isRec(b) ? `<button class="bt d" data-act="stop">${isParc(b) ? 'Encerrar parcelas a partir deste mês' : 'Parar de repetir a partir deste mês'}</button>` : ''}
@@ -356,10 +400,12 @@ function openDet(id) {
   $('det').dataset.id = id; $('det').dataset.modo = 'conta'; $('ovd').classList.add('on');
 }
 function openInc(id) {
-  const b = (S.incomes || []).find(x => x.id === id); if (!b) return;
+  const b0 = (S.incomes || []).find(x => x.id === id); if (!b0) return;
+  const b = comVal(ymOf(vy, vm))(b0);
   $('det').innerHTML = `<div class="grab"></div><div class="dh"><span class="ic" style="color:#2b8a3e;background:light-dark(#dff5e3,#16321f)"><svg viewBox="0 0 24 24">${P.entrada}</svg></span><div><div class="nm" style="font-size:18px">${esc(b.name)}</div><span class="tag ok">${isRec(b) ? 'Entrada todo mês' : 'Entrada extra'}</span></div></div>
   <div class="dv pos">+ ${brl(b.amount)}</div>
-  <div class="kv"><div><span>Repetição</span><b>${repTxt(b)}</b></div><div><span>Recebe</span><b>${isRec(b) ? 'todo dia ' + b.day : 'dia ' + b.day}</b></div>${pessoas().length ? `<div><span>De quem</span><b>${esc(quemDe(b) || 'Da casa (dos dois)')}</b></div>` : ''}${b.note ? `<div><span>Obs.</span><b>${esc(b.note)}</b></div>` : ''}</div>
+  <div class="kv">${b.base != null ? `<div><span>Valor normal</span><b>+ ${brl(b.base)} <small class="sub">(${MES[vm]} está diferente)</small></b></div>` : ''}<div><span>Repetição</span><b>${repTxt(b)}</b></div><div><span>Recebe</span><b>${isRec(b) ? 'todo dia ' + b.day : 'dia ' + b.day}</b></div>${pessoas().length ? `<div><span>De quem</span><b>${esc(quemDe(b) || 'Da casa (dos dois)')}</b></div>` : ''}${b.note ? `<div><span>Obs.</span><b>${esc(b.note)}</b></div>` : ''}</div>
+  ${isRec(b) ? (b.base != null ? `<button class="bt s" data-act="ivalnorm">Voltar ao valor normal em ${MES[vm]}</button>` : `<button class="bt s" data-act="ivalmes">Valor diferente só em ${MES[vm]}</button>`) : ''}
   <button class="bt p" data-act="iedit">Editar</button>
   ${isRec(b) ? '<button class="bt d" data-act="istop">Parar de repetir a partir deste mês</button>' : ''}
   <button class="bt d" data-act="idel">${isRec(b) ? 'Excluir de todos os meses' : 'Excluir entrada'}</button>`;
@@ -375,6 +421,12 @@ $('det').onclick = e => {
   const a = e.target.closest('[data-act]'); if (!a) return;
   if (a.dataset.act === 'fechar') { e.stopPropagation(); closeAll(); return; } e.stopPropagation(); const id = $('det').dataset.id;
   if (a.dataset.act === 'pay') { closeAll(); togglePay(id); }
+  if (a.dataset.act === 'valmes' || a.dataset.act === 'ivalmes') { const ent = a.dataset.act === 'ivalmes'; closeAll(); openForm((ent ? S.incomes : S.bills).find(x => x.id === id), ent ? 'entrada' : 'conta', 'mes'); }
+  if (a.dataset.act === 'valnorm' || a.dataset.act === 'ivalnorm') {
+    const ent = a.dataset.act === 'ivalnorm', k = ent ? 'incomes' : 'bills', ym = ymOf(vy, vm), prev = snap();
+    S[k] = S[k].map(x => { if (x.id !== id) return x; const n = { ...x, vals: { ...x.vals } }; delete n.vals[ym]; if (!Object.keys(n.vals).length) delete n.vals; return n; });
+    closeAll(); render(); gravar({ [k]: S[k] }); toast(`Valor normal de volta em ${MES[vm]}`, prev);
+  }
   if (a.dataset.act === 'iedit') { closeAll(); openForm(S.incomes.find(x => x.id === id), 'entrada'); }
   if (a.dataset.act === 'istop') {
     const prev = snap(), b = S.incomes.find(x => x.id === id), end = prevYm(vy, vm);
@@ -417,15 +469,27 @@ function setTipo(t) {
   recHint();
 }
 $('f-tipo').onclick = e => { const b = e.target.closest('[data-ftipo]'); if (b && !editId) { e.stopPropagation(); setTipo(b.dataset.ftipo); } };
-function openForm(b, tipo) {
+let formVq = 'todos';
+function drawVq() {
+  for (const x of document.querySelectorAll('[data-vq]')) x.setAttribute('aria-pressed', x.dataset.vq === formVq);
+  const old = editId ? (formTipo === 'entrada' ? (S.incomes || []) : S.bills).find(x => x.id === editId) : null;
+  $('f-valqw').hidden = !(old && isRec(old) && formMode !== 'unica');
+  $('f-vqmes').textContent = 'Só ' + MES[vm];
+  $('f-vqh').textContent = formVq === 'mes' ? `Os outros meses continuam com ${old ? brl(old.amount) : 'o valor normal'}. Nome, dia e categoria mudam em todos.` : 'O valor muda em todos os meses.';
+}
+$('f-valq').onclick = e => { const b = e.target.closest('[data-vq]'); if (b) { e.stopPropagation(); formVq = b.dataset.vq; drawVq(); } };
+function openForm(b, tipo, vq) {
   editId = b ? b.id : null; $('f-tipo').hidden = !!b;
-  $('f-nome').value = b ? b.name : ''; $('f-val').value = b ? b.amount.toFixed(2).replace('.', ',') : ''; $('f-dia').value = b ? b.day : ''; $('f-obs').value = b ? b.note : '';
+  const ymv = ymOf(vy, vm), vAtual = b ? (temVal(b, ymv) ? b.vals[ymv] : b.amount) : 0;
+  formVq = vq || (b && temVal(b, ymv) ? 'mes' : 'todos');
+  $('f-nome').value = b ? b.name : ''; $('f-val').value = b ? vAtual.toFixed(2).replace('.', ',') : ''; $('f-dia').value = b ? b.day : ''; $('f-obs').value = b ? b.note : '';
   formMode = !b ? (tipo === 'entrada' ? 'mensal' : 'unica') : isParc(b) ? 'parc' : isRec(b) ? 'mensal' : 'unica';
   $('f-pn').value = b && isParc(b) ? b.parc : ''; $('f-pk').value = b && isParc(b) ? Math.max(1, Math.min(b.parc, parcN(b, ymOf(vy, vm)))) : 1;
   recHint();
   formCat = b && b.cat ? (CATS[b.cat] ? b.cat : 'Outros') : 'Moradia'; drawCats();
-  formQuem = b ? quemDe(b) : ''; drawQuem(); setTipo(tipo || 'conta'); $('ovf').classList.add('on');
+  formQuem = b ? quemDe(b) : ''; drawQuem(); setTipo(tipo || 'conta'); drawVq(); $('ovf').classList.add('on');
   if (!b) setTimeout(() => $('f-nome').focus(), 250);
+  if (vq === 'mes') setTimeout(() => { $('f-val').focus(); $('f-val').select(); }, 250);
 }
 const closeAll = () => { $('ovf').classList.remove('on'); $('ovd').classList.remove('on'); };
 for (const o of [$('ovf'), $('ovd')]) o.addEventListener('click', e => { if (e.target === o) closeAll(); });
@@ -449,6 +513,13 @@ $('form').onsubmit = e => {
   if (formMode === 'parc') { b.parc = pn; b.start = ymAdd(cur, -(pk - 1)); b.end = ymAdd(b.start, pn - 1); const fr = old && isParc(old) && old.from ? old.from : cur; if (fr > b.start) b.from = fr < b.end ? fr : b.end; }
   else if (rec) { const st = old ? (isRec(old) ? old.start : old.ym) : cur; if (st) b.start = st; if (old && isRec(old) && !isParc(old) && old.end) b.end = old.end; }
   else b.ym = old && !isRec(old) ? old.ym : cur;
+  // Valor só deste mês: guarda em vals e mantém o valor normal.
+  if (old && rec && isRec(old)) {
+    const vals = { ...(old.vals || {}) };
+    if (formVq === 'mes') { b.amount = old.amount; vals[cur] = Math.round(v * 100) / 100; if (vals[cur] === old.amount) delete vals[cur]; }
+    else delete vals[cur];
+    if (Object.keys(vals).length) b.vals = vals;
+  }
   if (ent) { if (editId) S.incomes = S.incomes.map(x => x.id === editId ? b : x); else S.incomes.push(b); closeAll(); render(); gravar({ incomes: S.incomes }); toast(editId ? 'Entrada atualizada' : 'Entrada adicionada'); return; }
   if (editId) S.bills = S.bills.map(x => x.id === editId ? b : x); else S.bills.push(b);
   closeAll(); render(); gravar({ bills: S.bills }); toast(editId ? 'Conta atualizada' : 'Conta adicionada');
@@ -471,6 +542,7 @@ function recHint() {
     } else t = 'Informe quantas parcelas são.';
   }
   $('f-rech').textContent = t;
+  if (typeof drawVq === 'function') drawVq();
 }
 $('f-modo').onclick = e => { const b = e.target.closest('[data-mode]'); if (b) { e.stopPropagation(); formMode = b.dataset.mode; recHint(); if (formMode === 'parc' && !$('f-pn').value) $('f-pn').focus(); } };
 for (const id of ['f-pn', 'f-pk', 'f-val']) $(id).addEventListener('input', recHint);
@@ -487,6 +559,8 @@ document.querySelector('.app').addEventListener('click', e => {
   const ic = e.target.closest('[data-inc]'); if (ic) { openInc(ic.dataset.inc); return; }
   if (e.target.closest('[data-novaent]')) { openForm(null, 'entrada'); return; }
   const tc = e.target.closest('[data-tc]'); if (tc) { tipoC = tc.dataset.tc; render(); return; }
+  const hs = e.target.closest('[data-hist]'); if (hs) { histSel = hs.dataset.hist; drawHist(); return; }
+  const im = e.target.closest('[data-irmes]'); if (im) { const [y, m] = im.dataset.irmes.split('-').map(Number); vy = y; vm = m - 1; selDay = null; render(); scrollTo({ top: 0, behavior: 'smooth' }); return; }
   const pe = e.target.closest('[data-pessoa]'); if (pe) { openPessoa(pe.dataset.pessoa); return; }
   if (e.target.closest('#upmais')) { PREF.verUp = !PREF.verUp; savePref(); render(); if (!PREF.verUp) $('upt').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (e.target.closest('#pgbtn')) { PREF.verPg = !PREF.verPg; savePref(); render(); return; }
@@ -512,10 +586,10 @@ $('exp').onclick = async () => {
   catch (e) { $('imp').value = txt; toast('Copie o texto que apareceu na caixa.'); }
 };
 // Importar: um backup completo substitui tudo; com "modo": "adicionar" só acrescenta (sem repetir ids).
-const ymOk = v => /^\d{4}-\d{2}$/.test(v);
 function limpa(b, conta) {
   const r = { id: String(b.id || ('c' + Math.random().toString(36).slice(2))), name: String(b.name).slice(0, 80), amount: Math.round((+b.amount || 0) * 100) / 100, day: Math.min(31, Math.max(1, parseInt(b.day, 10) || 1)), note: String(b.note || '').slice(0, 200), quem: String(b.quem || '').slice(0, 30) };
   if (conta) r.cat = CATS[b.cat] ? b.cat : 'Outros';
+  if (b.vals && typeof b.vals === 'object') { const v = {}; for (const [k, x] of Object.entries(b.vals)) if (ymOk(k) && +x >= 0) v[k] = Math.round(+x * 100) / 100; if (Object.keys(v).length) r.vals = v; }
   if (b.rec === false && ymOk(b.ym)) return { ...r, rec: false, ym: b.ym };
   return { ...r, rec: true, ...(conta && b.parc > 0 && ymOk(b.start) ? { parc: Math.min(120, parseInt(b.parc, 10)) } : {}), ...(ymOk(b.from) ? { from: b.from } : {}), ...(ymOk(b.start) ? { start: b.start } : {}), ...(ymOk(b.end) ? { end: b.end } : {}) };
 }
