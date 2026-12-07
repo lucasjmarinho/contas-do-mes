@@ -3,7 +3,9 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.14.0';
+const VERSAO = '1.15.0';
+// Demonstração: abrir com ?demo usa dados fictícios só nesta aba (sessionStorage), sem login e sem nuvem.
+const DEMO = new URLSearchParams(location.search).has('demo');
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -62,7 +64,8 @@ const SAMPLE = [
 let S = { bills: [], incomes: [], compras: [], pessoas: [], paid: {}, membros: {}, sample: false };
 let PREF = { aviso: 1, tema: 'sistema', nome: '', verUp: false, verPg: false, email: '' };
 try { PREF = { ...PREF, ...JSON.parse(localStorage.getItem('contas-pref') || '{}') }; } catch (e) { }
-const savePref = () => { try { localStorage.setItem('contas-pref', JSON.stringify(PREF)); } catch (e) { } };
+if (DEMO) { try { PREF = { ...PREF, ...JSON.parse(sessionStorage.getItem('contas-demo-pref') || '{}') }; } catch (e) { } PREF.nome = 'Ana'; PREF.verUp = PREF.verUp || false; }
+const savePref = () => { try { (DEMO ? sessionStorage : localStorage).setItem(DEMO ? 'contas-demo-pref' : 'contas-pref', JSON.stringify(PREF)); } catch (e) { } };
 let modo = 'local';           // 'local' | 'nuvem'
 let F = null, ref = null, uid = null, auth = null, editId = null, formCat = 'Moradia', undoState = null;
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -83,7 +86,32 @@ function carregarLocal() {
   } catch (e) { }
   S = { bills: [], incomes: [], compras: [], pessoas: [], paid: {}, membros: {}, sample: false };
 }
-const salvarLocal = () => { try { localStorage.setItem('contas-local', JSON.stringify(S)); } catch (e) { } };
+const salvarLocal = () => { try { (DEMO ? sessionStorage : localStorage).setItem(DEMO ? 'contas-demo' : 'contas-local', JSON.stringify(S)); } catch (e) { } };
+// Dados fictícios da demonstração: um casal (Ana e Bruno) usando o app há 4 meses.
+function dadosDemo() {
+  const cur = ymOf(today.getFullYear(), today.getMonth()), ini = ymAdd(cur, -4), dia = today.getDate();
+  const c = (id, name, amount, day, cat, quem, extra = {}) => ({ id, name, amount, day, cat, quem, note: '', rec: true, start: ini, ...extra });
+  const bills = [
+    c('d1', 'Aluguel', 1800, 5, 'Moradia', ''), c('d2', 'Condomínio', 520, 8, 'Moradia', ''),
+    c('d3', 'Luz', 210, 12, 'Serviços', '', { vals: { [ymAdd(cur, -3)]: 245.3, [ymAdd(cur, -1)]: 198.7, [cur]: 232.4 } }),
+    c('d4', 'Água', 95, 15, 'Serviços', ''), c('d5', 'Internet', 119.9, 10, 'Serviços', 'Bruno'),
+    c('d6', 'Mercado', 1200, 3, 'Mercado', ''), c('d7', 'Cartão de crédito', 950, 20, 'Cartão', 'Ana', { vals: { [ymAdd(cur, -2)]: 1180, [ymAdd(cur, -1)]: 1040 } }),
+    c('d8', 'Academia', 99.9, 10, 'Saúde', 'Ana'), c('d9', 'Streaming', 55.9, 18, 'Assinaturas', ''),
+    c('d10', 'Celular', 60, 22, 'Serviços', 'Bruno'), c('d11', 'Seguro do carro', 180, 25, 'Carro', 'Bruno'),
+    c('d12', 'Parcela do sofá', 350, 15, 'Moradia', '', { parc: 10, start: ymAdd(cur, -6), end: ymAdd(cur, 3), from: ini }),
+    { id: 'd13', name: 'Presente de aniversário', amount: 150, day: 27, cat: 'Família', quem: 'Ana', note: '', rec: false, ym: cur }];
+  const incomes = [{ id: 'e1', name: 'Salário', amount: 4800, day: 5, quem: 'Ana', note: '', rec: true, start: ini },
+    { id: 'e2', name: 'Salário', amount: 3900, day: 6, quem: 'Bruno', note: '', rec: true, start: ini },
+    { id: 'e3', name: 'Freela', amount: 600, day: 15, quem: 'Bruno', note: '', rec: false, ym: ymAdd(cur, -1) }];
+  const paid = {};
+  for (let ym = ini; ym <= cur; ym = ymAdd(ym, 1)) { paid[ym] = {}; for (const b of bills) if (visivel(b, ym) && (ym < cur || b.day < dia)) paid[ym][b.id] = { d: ym + '-' + pad(Math.min(b.day, 28)) }; }
+  const ha = n => { const d = new Date(today); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+  const compras = [{ id: 'k1', name: 'Pneus do carro', amount: 1200, prio: 'urg', quem: 'Bruno', note: 'Trocar os dois da frente', criado: ha(10) },
+    { id: 'k2', name: 'Cortina da sala', amount: 0, prio: 'dia', quem: '', note: '', criado: ha(30) },
+    { id: 'k3', name: 'Tênis de corrida', amount: 380, prio: 'logo', quem: 'Ana', note: '', criado: ha(5) },
+    { id: 'k4', name: 'Ventilador', amount: 220, prio: 'logo', quem: '', note: '', criado: ha(40), done: ha(3) }];
+  return { bills, incomes, compras, pessoas: ['Ana', 'Bruno'], paid, membros: {}, sample: false };
+}
 
 // Grava campos de nível superior (substitui o campo inteiro).
 async function gravar(campos) {
@@ -841,7 +869,11 @@ async function iniciarNuvem() {
   $('sair').onclick = () => a.signOut(auth);
 }
 
-if (firebaseConfig && firebaseConfig.apiKey) {
+if (DEMO) {
+  try { S = JSON.parse(sessionStorage.getItem('contas-demo') || 'null'); } catch (e) { S = null; }
+  if (!S) { S = dadosDemo(); salvarLocal(); }
+  modo = 'local'; document.body.classList.add('demo'); render(); $('sync').textContent = 'Demonstração · dados fictícios';
+} else if (firebaseConfig && firebaseConfig.apiKey) {
   modo = 'nuvem'; render();
   iniciarNuvem().catch(() => { $('sync').textContent = 'Sem internet para conectar'; });
 } else {

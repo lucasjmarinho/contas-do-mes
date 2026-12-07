@@ -13,6 +13,8 @@ a partir da branch `main` (raiz). Não há etapa de build: os arquivos são serv
 - `app.js` — toda a lógica (módulo ES). Dois modos:
   - **local**: `firebaseConfig` nulo → dados no `localStorage` (`contas-local`); começa vazio (exemplos antigos s1…s6 são removidos).
   - **nuvem**: Firebase Auth (e-mail/senha) + Firestore, documento único `casas/{CASA}`.
+  - **demo** (`?demo` na URL): dados fictícios de `dadosDemo()` (Ana e Bruno, 4 meses), em `sessionStorage`, sem login
+    e sem tocar em `contas-local` nem no Firebase. Faixa amarela no Início.
 - `firebase-config.js` — configuração pública do Firebase e nome do documento (`CASA`).
 - `vendor/firebase.js` — Firebase 10.14.1 empacotado (auth + firestore). Para regenerar:
   `npm i firebase@10.14.1 esbuild` e `esbuild entry.js --bundle --format=esm --minify` com um
