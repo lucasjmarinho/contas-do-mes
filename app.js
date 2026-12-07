@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.8.1';
+const VERSAO = '1.9.0';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -58,7 +58,7 @@ const SAMPLE = [
 // ---------- estado ----------
 // S é compartilhado (nuvem). Preferências do aparelho ficam em PREF.
 let S = { bills: [], incomes: [], pessoas: [], paid: {}, membros: {}, sample: false };
-let PREF = { aviso: 1, tema: 'sistema', nome: '' };
+let PREF = { aviso: 1, tema: 'sistema', nome: '', verUp: false, verPg: false, email: '' };
 try { PREF = { ...PREF, ...JSON.parse(localStorage.getItem('contas-pref') || '{}') }; } catch (e) { }
 const savePref = () => { try { localStorage.setItem('contas-pref', JSON.stringify(PREF)); } catch (e) { } };
 let modo = 'local';           // 'local' | 'nuvem'
@@ -159,6 +159,19 @@ function animarEntrada(v) {
   clearTimeout(sec._t); sec._t = setTimeout(() => sec.classList.remove('entra'), 1200);
   if (v === 'inicio') { const h = $('hero'); h.classList.remove('anima'); void h.offsetWidth; h.classList.add('anima'); clearTimeout(h._t); h._t = setTimeout(() => h.classList.remove('anima'), 1600); }
 }
+const LIM = 6;   // quantos cartões de "Próximas contas" aparecem antes de "Ver mais"
+// Folha com as contas e entradas de uma pessoa no mês (tocando no balanço).
+function openPessoa(q) {
+  const ym = ymOf(vy, vm), bs = sorted().filter(b => quemDe(b) === q), es = entMes(vy, vm).filter(b => quemDe(b) === q);
+  const tb = bs.reduce((a, b) => a + b.amount, 0), te = es.reduce((a, b) => a + b.amount, 0), fp = bs.filter(b => !isPaid(b, ym)).reduce((a, b) => a + b.amount, 0);
+  $('det').innerHTML = `<div class="grab"></div><div class="dh"><span class="ic" style="background:${corQuem(q)};color:#fff;font-weight:700;font-size:20px">${q ? esc(q.charAt(0).toUpperCase()) : '⌂'}</span><div><div class="nm" style="font-size:18px">${q ? esc(q) : 'Da casa (dos dois)'}</div><span class="sub">${MES[vm][0].toUpperCase() + MES[vm].slice(1)} de ${vy}</span></div></div>
+  <div class="bt3" style="margin-top:14px"><div><span>Entradas</span><b class="pos">${brl(te)}</b></div><div><span>Contas</span><b>${brl(tb)}</b></div><div><span>${te - tb < 0 ? 'Falta' : 'Sobra'}</span><b class="${te - tb < 0 ? 'neg' : 'sob'}">${brl(Math.abs(te - tb))}</b></div></div>
+  ${es.length ? `<h2>Entradas</h2><div class="list">${es.map(rowInc).join('')}</div>` : ''}
+  <h2>Contas <small class="sub">${fp ? 'falta pagar ' + brl(fp) : bs.length ? 'tudo pago' : ''}</small></h2>
+  <div class="list">${bs.length ? bs.map(row).join('') : '<div class="empty">Nenhuma conta neste mês.</div>'}</div>
+  <button class="bt s" data-act="fechar" style="margin-top:16px">Fechar</button>`;
+  $('det').dataset.pessoa = q; $('det').dataset.modo = 'pessoa'; $('ovd').classList.add('on');
+}
 function render() {
   const ym = ymOf(vy, vm), bills = sorted();
   $('mes').textContent = MES[vm].slice(0, 3) + ' ' + vy;
@@ -181,7 +194,7 @@ function render() {
   if (!ents.length) $('bal').innerHTML = bills.length ? `<button class="bal0" data-novaent><span>Cadastre as entradas do mês (salários e extras) para ver quanto sobra</span><b>+ Entrada</b></button>` : '';
   else {
     const grupos = [...pessoas(), ''].map(q => { const e = ents.filter(b => quemDe(b) === q).reduce((a, b) => a + b.amount, 0), c = bills.filter(b => quemDe(b) === q).reduce((a, b) => a + b.amount, 0); return { q, e, c }; }).filter(g => g.e || g.c);
-    const porPessoa = pessoas().length && grupos.length > 1 ? `<div class="bp">${grupos.map(g => `<div><span class="dot" style="background:${corQuem(g.q)}"></span><b>${g.q ? esc(g.q) : 'Da casa'}</b><small>${g.e ? 'entra ' + brl(g.e) + ' · ' : ''}contas ${brl(g.c)}</small><em class="${g.e - g.c < 0 ? 'neg' : ''}">${g.e - g.c < 0 ? '− ' : ''}${brl(Math.abs(g.e - g.c))}</em></div>`).join('')}</div>` : '';
+    const porPessoa = pessoas().length && grupos.length > 1 ? `<div class="bp">${grupos.map(g => `<button data-pessoa="${esc(g.q)}" aria-label="Ver contas de ${g.q ? esc(g.q) : 'da casa'}"><span class="dot" style="background:${corQuem(g.q)}"></span><b>${g.q ? esc(g.q) : 'Da casa'}</b><small>${g.e ? 'entra ' + brl(g.e) + ' · ' : ''}contas ${brl(g.c)}</small><em class="${g.e - g.c < 0 ? 'neg' : ''}">${g.e - g.c < 0 ? '− ' : ''}${brl(Math.abs(g.e - g.c))}</em><i class="chev">›</i></button>`).join('')}</div>` : '';
     $('bal').innerHTML = `<div class="bt3"><div><span>Entradas</span><b class="pos">${brl(totE)}</b></div><div><span>Contas</span><b>${brl(tot)}</b></div><div><span>${sobra < 0 ? 'Falta' : 'Sobra'}</span><b class="${sobra < 0 ? 'neg' : 'sob'}">${brl(Math.abs(sobra))}</b></div></div>${porPessoa}`;
   }
   // Destaque: contas que vencem hoje ou amanhã (só no mês atual).
@@ -195,10 +208,14 @@ function render() {
   $('upt').hidden = !bills.length; $('cath').hidden = $('catb').hidden = !bills.length;
   $('up').innerHTML = !bills.length ? '<div class="empty">Nenhuma conta ainda.<br>Toque no + para adicionar.</div>'
     : !no ? '<div class="ok"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M7 12.5l3.2 3.2L17 9"/></svg>Tudo pago neste mês. Bom trabalho!</div>'
-    : resto.map(b => { const [c, t] = quando(b); return `<div class="pc" style="background:${forte(b.cat)}" data-open="${esc(b.id)}" role="button" tabindex="0"><div class="pi"><svg viewBox="0 0 24 24">${P[cat(b.cat)[0]]}</svg><button class="pk" data-pay="${esc(b.id)}" aria-label="Marcar como paga: ${esc(b.name)}">${CK}</button></div><div><div class="pn">${esc(b.name)}</div><span class="ps ${c}">${esc(t)}</span>${quemDe(b) ? `<div class="pq">${esc(quemDe(b))}</div>` : ''}</div><b class="pv">${brl(b.amount)}</b></div>`; }).join('');
+    : resto.slice(0, PREF.verUp ? resto.length : LIM).map(b => { const [c, t] = quando(b); return `<div class="pc" style="background:${forte(b.cat)}" data-open="${esc(b.id)}" role="button" tabindex="0"><div class="pi"><svg viewBox="0 0 24 24">${P[cat(b.cat)[0]]}</svg><button class="pk" data-pay="${esc(b.id)}" aria-label="Marcar como paga: ${esc(b.name)}">${CK}</button></div><div><div class="pn">${esc(b.name)}</div><span class="ps ${c}">${esc(t)}</span>${quemDe(b) ? `<div class="pq">${esc(quemDe(b))}</div>` : ''}</div><b class="pv">${brl(b.amount)}</b></div>`; }).join('');
   if (bills.length && no && !resto.length) $('upt').hidden = true;
+  const extra = no ? resto.length - LIM : 0; $('upmais').hidden = extra <= 0;
+  $('upmais').innerHTML = PREF.verUp ? 'Mostrar menos <span>▴</span>' : `Ver mais ${extra} conta${extra > 1 ? 's' : ''} <span>▾</span>`;
   // Pagas: com a inicial de quem pagou.
-  $('pgt').hidden = $('pg').hidden = !paidL.length;
+  $('pgt').hidden = !paidL.length; $('pg').hidden = !paidL.length || !PREF.verPg;
+  $('pgbtn').setAttribute('aria-expanded', !!PREF.verPg);
+  $('pgbtn').innerHTML = `Já pagas <small>${paidL.length} · ${brl(pago)}</small><span class="chev">${PREF.verPg ? '▴' : '▾'}</span>`;
   $('pg').innerHTML = paidL.map(b => {
     const pi = pagoInfo(b, ym), by = pi && typeof pi === 'object' ? pi.by : '', nm = by ? nomeDe(by) : '';
     const ini = by && S.membros && S.membros[by] ? S.membros[by].charAt(0).toUpperCase() : '';
@@ -336,7 +353,7 @@ function openDet(id) {
   <a class="bt s" style="text-decoration:none" href="${esc(gcal(b))}" target="_blank" rel="noopener">Adicionar ao Google Agenda</a>
   ${isRec(b) ? `<button class="bt d" data-act="stop">${isParc(b) ? 'Encerrar parcelas a partir deste mês' : 'Parar de repetir a partir deste mês'}</button>` : ''}
   <button class="bt d" data-act="del">${isRec(b) ? 'Excluir de todos os meses' : 'Excluir conta'}</button>`;
-  $('det').dataset.id = id; $('ovd').classList.add('on');
+  $('det').dataset.id = id; $('det').dataset.modo = 'conta'; $('ovd').classList.add('on');
 }
 function openInc(id) {
   const b = (S.incomes || []).find(x => x.id === id); if (!b) return;
@@ -346,10 +363,17 @@ function openInc(id) {
   <button class="bt p" data-act="iedit">Editar</button>
   ${isRec(b) ? '<button class="bt d" data-act="istop">Parar de repetir a partir deste mês</button>' : ''}
   <button class="bt d" data-act="idel">${isRec(b) ? 'Excluir de todos os meses' : 'Excluir entrada'}</button>`;
-  $('det').dataset.id = id; $('ovd').classList.add('on');
+  $('det').dataset.id = id; $('det').dataset.modo = 'inc'; $('ovd').classList.add('on');
 }
 $('det').onclick = e => {
-  const a = e.target.closest('[data-act]'); if (!a) return; e.stopPropagation(); const id = $('det').dataset.id;
+  if ($('det').dataset.modo === 'pessoa') {
+    const q = $('det').dataset.pessoa, pay = e.target.closest('[data-pay]');
+    if (pay) { e.stopPropagation(); togglePay(pay.dataset.pay); openPessoa(q); return; }
+    const o = e.target.closest('[data-open]'); if (o) { e.stopPropagation(); openDet(o.dataset.open); return; }
+    const i = e.target.closest('[data-inc]'); if (i) { e.stopPropagation(); openInc(i.dataset.inc); return; }
+  }
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  if (a.dataset.act === 'fechar') { e.stopPropagation(); closeAll(); return; } e.stopPropagation(); const id = $('det').dataset.id;
   if (a.dataset.act === 'pay') { closeAll(); togglePay(id); }
   if (a.dataset.act === 'iedit') { closeAll(); openForm(S.incomes.find(x => x.id === id), 'entrada'); }
   if (a.dataset.act === 'istop') {
@@ -463,6 +487,9 @@ document.querySelector('.app').addEventListener('click', e => {
   const ic = e.target.closest('[data-inc]'); if (ic) { openInc(ic.dataset.inc); return; }
   if (e.target.closest('[data-novaent]')) { openForm(null, 'entrada'); return; }
   const tc = e.target.closest('[data-tc]'); if (tc) { tipoC = tc.dataset.tc; render(); return; }
+  const pe = e.target.closest('[data-pessoa]'); if (pe) { openPessoa(pe.dataset.pessoa); return; }
+  if (e.target.closest('#upmais')) { PREF.verUp = !PREF.verUp; savePref(); render(); if (!PREF.verUp) $('upt').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+  if (e.target.closest('#pgbtn')) { PREF.verPg = !PREF.verPg; savePref(); render(); return; }
   const d = e.target.closest('[data-day]'); if (d) { const n = +d.dataset.day; selDay = selDay === n ? null : n; render(); return; }
   const a = e.target.closest('[data-av]'); if (a) { PREF.aviso = +a.dataset.av; savePref(); render(); return; }
   const f = e.target.closest('[data-f]'); if (f) setFilt(f.dataset.f);
@@ -588,9 +615,13 @@ async function iniciarNuvem() {
     }, e => { $('sync').textContent = e && e.code === 'permission-denied' ? 'Sem acesso: e-mail não autorizado' : 'Erro de conexão'; });
   });
   const erros = { 'auth/invalid-credential': 'E-mail ou senha incorretos.', 'auth/wrong-password': 'E-mail ou senha incorretos.', 'auth/user-not-found': 'E-mail ou senha incorretos.', 'auth/invalid-email': 'E-mail inválido.', 'auth/too-many-requests': 'Muitas tentativas. Aguarde um pouco.', 'auth/network-request-failed': 'Sem internet.' };
+  if (PREF.email) $('l-email').value = PREF.email; else if (PREF.email === null) $('l-lembra').checked = false;
   $('lform').onsubmit = async e => {
     e.preventDefault(); $('lerr').textContent = ''; $('lbtn').disabled = true; $('lbtn').textContent = 'Entrando…';
-    try { await a.signInWithEmailAndPassword(auth, $('l-email').value.trim(), $('l-senha').value); $('l-senha').value = ''; }
+    try {
+      await a.signInWithEmailAndPassword(auth, $('l-email').value.trim(), $('l-senha').value); $('l-senha').value = '';
+      PREF.email = $('l-lembra').checked ? $('l-email').value.trim() : null; savePref();
+    }
     catch (err) { $('lerr').textContent = erros[err.code] || 'Não foi possível entrar.'; }
     $('lbtn').disabled = false; $('lbtn').textContent = 'Entrar';
   };

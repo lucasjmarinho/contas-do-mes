@@ -213,3 +213,13 @@ section.entra :is(.pc,.it,.pg,.set):nth-child(6){animation-delay:.2s}section.ent
 .fab:active{transform:translateX(-50%) scale(.93)}
 .bt,.pc,.hj,.seg button,.opts button,.nav a{transition:transform .12s ease}
 @media(prefers-reduced-motion:reduce){.hero *,section.entra,section.entra *,.sai,.toast.on{animation:none!important}.sai{opacity:0}}
+/* balanço tocável, expandir e lembrar acesso */
+.bp button{display:grid;grid-template-columns:10px minmax(0,1fr) auto 14px;column-gap:10px;align-items:center;padding:8px 0;text-align:left;width:100%;border-radius:10px}
+.bp button .dot{grid-row:span 2}.bp button small{grid-column:2}.bp button em{grid-column:3;grid-row:1/span 2}
+.bp .chev{grid-column:4;grid-row:1/span 2;font-style:normal;font-size:20px;color:var(--mute);text-align:right}
+.mais{display:flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:46px;margin-top:10px;border-radius:16px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:14px;color:var(--prit)}
+.exp{display:flex;align-items:center;gap:8px;width:100%;font:inherit;font-weight:700;text-align:left;min-height:40px}
+.exp small{font:500 13px Poppins,sans-serif;color:var(--mute)}.exp .chev{margin-left:auto;font-size:16px;color:var(--prit)}
+.lembra{display:flex!important;align-items:center;gap:10px;font-weight:500!important;margin-top:14px}
+.lembra input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--pri)}
+#det h2 small{font-weight:500}

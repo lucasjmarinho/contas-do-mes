@@ -48,7 +48,8 @@ var hh = new Date().getHours(); if (hh >= 18 || hh < 5) document.documentElement
     <div id="hoje"></div>
     <h2 id="upt">Próximas contas <a href="#contas">Ver todas</a></h2>
     <div class="pcs" id="up"></div>
-    <h2 id="pgt">Já pagas</h2>
+    <button class="mais" id="upmais" hidden></button>
+    <h2 id="pgt"><button class="exp" id="pgbtn" aria-expanded="false"></button></h2>
     <div class="list" id="pg"></div>
     <h2 id="cath">Para onde vai o dinheiro</h2>
     <div class="cats" id="catb"><div class="stk" id="stk"></div><div class="lg" id="lg"></div></div>
@@ -147,8 +148,9 @@ var hh = new Date().getHours(); if (hh >= 18 || hh < 5) document.documentElement
     <img src="icons/icon-192.png?v=4" alt="">
     <h1>Contas do Mês</h1>
     <p>Entre com o e-mail e a senha da sua conta.</p>
-    <label for="l-email">E-mail</label><input id="l-email" type="email" autocomplete="username" required>
-    <label for="l-senha">Senha</label><input id="l-senha" type="password" autocomplete="current-password" required>
+    <label for="l-email">E-mail</label><input id="l-email" name="email" type="email" autocomplete="username" required>
+    <label for="l-senha">Senha</label><input id="l-senha" name="password" type="password" autocomplete="current-password" required>
+    <label class="lembra"><input type="checkbox" id="l-lembra" checked> Lembrar meu e-mail neste celular</label>
     <button class="bt p" type="submit" style="margin-top:18px" id="lbtn">Entrar</button>
     <div class="err" id="lerr"></div>
     <button class="link" type="button" id="esqueci">Esqueci minha senha</button>
