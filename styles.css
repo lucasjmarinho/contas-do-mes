@@ -203,7 +203,7 @@ textarea{font:13px/1.4 ui-monospace,monospace;width:100%;min-height:110px;paddin
 .hero.anima .htop,.hero.anima .l,.hero.anima .big,.hero.anima .bar,.hero.anima .frase,.hero.anima .totl{animation:surge .6s cubic-bezier(.2,.8,.2,1) both}
 .hero.anima .l{animation-delay:.05s}.hero.anima .big{animation-delay:.1s}.hero.anima .bar{animation-delay:.15s}.hero.anima .frase,.hero.anima .totl{animation-delay:.2s}
 section.entra{animation:surge .35s cubic-bezier(.2,.8,.2,1) both}
-section.entra .pc,section.entra .it,section.entra .pg,section.entra .hj,section.entra .bal,section.entra .set,section.entra .cats{animation:surge .45s cubic-bezier(.2,.8,.2,1) both}
+section.entra .pc,section.entra .it,section.entra .pg,section.entra .hj,section.entra .bal,section.entra .set,section.entra .cats,section.entra .rs{animation:surge .45s cubic-bezier(.2,.8,.2,1) both}
 section.entra :is(.pc,.it,.pg,.set):nth-child(2){animation-delay:.04s}section.entra :is(.pc,.it,.pg,.set):nth-child(3){animation-delay:.08s}
 section.entra :is(.pc,.it,.pg,.set):nth-child(4){animation-delay:.12s}section.entra :is(.pc,.it,.pg,.set):nth-child(5){animation-delay:.16s}
 section.entra :is(.pc,.it,.pg,.set):nth-child(6){animation-delay:.2s}section.entra :is(.pc,.it,.pg,.set):nth-child(n+7){animation-delay:.24s}
@@ -270,3 +270,9 @@ section.entra :is(.pc,.it,.pg,.set):nth-child(6){animation-delay:.2s}section.ent
 .pmg button:active{background-color:var(--toque)}
 .pmg button.hj0{border:2px solid var(--prit)}.pmg button.vz{color:var(--mute);font-weight:500}
 .pmg button[aria-pressed=true]{background:var(--pri);border-color:var(--pri);color:#fff}
+/* Início resumido (opção B) */
+.rs{background:var(--card);border:1px solid var(--line);border-radius:20px;overflow:hidden;margin-top:14px}
+.rl{display:grid;grid-template-columns:10px minmax(0,1fr) auto;gap:12px;align-items:center;width:100%;padding:14px 16px;text-align:left;border-top:1px solid var(--line);color:var(--ink);transition:background-color .18s}
+.rl:first-child{border-top:0}.rl:is(:active,.toque){background-color:var(--toque)}
+.rl i{width:10px;height:10px;border-radius:50%}.rl .a{display:block;font-size:15px}.rl small{color:var(--mute);font-size:12px}.rl em{font-style:normal;color:var(--mute);font-size:20px}
+#det .bal,#det .hist,#det .cats{margin-top:0}

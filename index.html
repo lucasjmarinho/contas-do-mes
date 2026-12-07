@@ -44,16 +44,19 @@ var hh = new Date().getHours(); if (hh >= 18 || hh < 5) document.documentElement
     </div>
     <button class="alert" id="late" hidden></button>
     <div class="sample" id="sample" hidden><span>Estas são contas de exemplo.</span><button id="clr">Apagar exemplos</button></div>
-    <div class="bal" id="bal"></div>
+    <div class="rs" id="rs"></div>
     <div id="hoje"></div>
     <h2 id="upt">Próximas contas <a href="#contas">Ver todas</a></h2>
     <div class="pcs" id="up"></div>
     <button class="mais" id="upmais" hidden></button>
     <h2 id="pgt"><button class="exp" id="pgbtn" aria-expanded="false"></button></h2>
     <div class="list" id="pg"></div>
-    <div id="histw"><h2>Últimos meses</h2><div class="hist" id="hist"></div></div>
-    <h2 id="cath">Para onde vai o dinheiro</h2>
-    <div class="cats" id="catb"><div class="stk" id="stk"></div><div class="lg" id="lg"></div></div>
+    <div id="extras" hidden>
+      <div class="bal" id="bal"></div>
+      <div id="histw"><div class="hist" id="hist"></div></div>
+      <h2 id="cath">Para onde vai o dinheiro</h2>
+      <div class="cats" id="catb"><div class="stk" id="stk"></div><div class="lg" id="lg"></div></div>
+    </div>
   </section>
 
   <section id="v-contas" hidden>

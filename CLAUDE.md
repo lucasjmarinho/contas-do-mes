@@ -4,7 +4,8 @@ App (PWA) de contas mensais de um casal, em português do Brasil. Publicado no G
 a partir da branch `main` (raiz). Não há etapa de build: os arquivos são servidos como estão.
 
 ## Arquivos
-- `index.html` — estrutura das telas (abas Início, Contas, Calendário, Ajustes; login).
+- `index.html` — estrutura das telas (abas Início, Contas, Calendário, Ajustes; login). O Início mostra um resumo
+  (`#rs`: balanço, maior gasto, comparação com o mês anterior); cada linha abre numa janela o conteúdo de `#extras` (oculto).
 - `styles.css` — visual "Oceano" (Poppins; topo em degradê #1864ab→#0c8599, que vira #141a4a→#5f3dc4
   à noite via classe `noite` no `<html>`, das 18h às 5h; cartão laranja "Vence hoje"; próximas contas em
   cartões com a cor forte da categoria (`FORTE` em app.js); claro/escuro via `light-dark()`).

@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.12.0';
+const VERSAO = '1.13.0';
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const brl = n => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -202,6 +202,12 @@ function drawBusca() {
 $('busca').addEventListener('input', drawBusca);
 $('buscax').onclick = () => { $('busca').value = ''; drawBusca(); $('busca').focus(); };
 // Seletor de mês (tocando no nome do mês).
+const RST = { bal: 'Balanço do mês', cat: 'Para onde vai o dinheiro', hist: 'Últimos meses' };
+function openResumo(k) {
+  const corpo = k === 'bal' ? `<div class="bal">${$('bal').innerHTML}</div><p class="sub" style="margin:10px 4px 0">Toque numa pessoa para ver as contas dela.</p>` : k === 'cat' ? `<div class="cats">${$('catb').innerHTML}</div>` : `<div class="hist">${$('hist').innerHTML}</div>`;
+  $('det').innerHTML = `<div class="grab"></div><h1 style="font-size:22px;margin:0 0 4px">${RST[k]}</h1><p class="sub" style="margin:0 0 14px">${MES[vm][0].toUpperCase() + MES[vm].slice(1)} de ${vy}</p>${corpo}<button class="bt s" data-act="fechar" style="margin-top:16px">Fechar</button>`;
+  $('det').dataset.modo = 'resumo'; $('det').dataset.rs = k; $('ovd').classList.add('on');
+}
 let pickY = vy;
 function openMes() {
   const ini = inicioApp(), hoje = ymOf(today.getFullYear(), today.getMonth());
@@ -276,6 +282,17 @@ function render() {
   drawHist(); drawBusca();
   const cm = {}; for (const b of bills) cm[b.cat] = (cm[b.cat] || 0) + b.amount;
   const cs = Object.entries(cm).sort((a, b) => b[1] - a[1]);
+  // Início resumido: balanço, maior gasto e comparação com o mês anterior, cada um abre ao tocar.
+  const linha = (dado, cor, a, sub) => `<button class="rl" ${dado}><i style="background:${cor}"></i><span><span class="a">${a}</span><small>${sub}</small></span><em>›</em></button>`;
+  const rs = [];
+  if (ents.length) rs.push(linha('data-rs="bal"', sobra < 0 ? '#e03131' : '#2f9e44', `${sobra < 0 ? 'Falta' : 'Sobra'} <b>${brl(Math.abs(sobra))}</b> este mês`, pessoas().length ? 'por pessoa: ' + [...pessoas(), 'da casa'].join(', ').replace(/, ([^,]*)$/, ' e $1') : `entradas ${brl(totE)} · contas ${brl(tot)}`));
+  else if (bills.length) rs.push(linha('data-novaent', '#2f9e44', 'Cadastre as <b>entradas</b> do mês', 'salários e extras, para ver quanto sobra'));
+  if (cs.length) rs.push(linha('data-rs="cat"', cat(cs[0][0])[1], `<b>${esc(cs[0][0])}</b> é o maior gasto`, `${Math.round(cs[0][1] / tot * 100)}% · ${brl(cs[0][1])}`));
+  if (bills.length || ents.length) {
+    const pym = prevYm(vy, vm), [py, pm] = pym.split('-').map(Number), ant = pym >= inicioApp() ? doMes(py, pm - 1).reduce((a, b) => a + b.amount, 0) : 0, dif = tot - ant;
+    rs.push(linha('data-rs="hist"', '#1864ab', !ant ? 'Últimos meses' : Math.abs(dif) < 0.5 ? `Contas iguais a ${MES[pm - 1]}` : `Contas ${dif > 0 ? 'subiram' : 'caíram'} <b>${brl(Math.abs(dif))}</b>`, !ant ? 'o gráfico vai enchendo mês a mês' : Math.abs(dif) < 0.5 ? 'ver últimos meses' : `em relação a ${MES[pm - 1]}`));
+  }
+  $('rs').innerHTML = rs.join(''); $('rs').hidden = !rs.length;
   $('stk').innerHTML = cs.map(([k, v]) => `<i style="flex:${v};background:${cat(k)[1]}"></i>`).join('') || '<i style="flex:1;background:var(--line)"></i>';
   $('lg').innerHTML = cs.map(([k, v]) => `<div><i style="background:${cat(k)[1]}"></i><span>${esc(k)}</span><em>${Math.round(v / tot * 100)}%</em><b>${brl(v)}</b></div>`).join('') || '<div class="sub">Sem dados.</div>';
   $('ent').innerHTML = ents.length ? ents.map(rowInc).join('') : '<div class="empty">Nenhuma entrada neste mês.<br>Toque no + para adicionar salário ou renda extra.</div>';
@@ -421,6 +438,11 @@ function openInc(id) {
   $('det').dataset.id = id; $('det').dataset.modo = 'inc'; $('ovd').classList.add('on');
 }
 $('det').onclick = e => {
+  if ($('det').dataset.modo === 'resumo') {
+    const pe = e.target.closest('[data-pessoa]'); if (pe) { e.stopPropagation(); openPessoa(pe.dataset.pessoa); return; }
+    const hs = e.target.closest('[data-hist]'); if (hs) { e.stopPropagation(); histSel = hs.dataset.hist; drawHist(); openResumo('hist'); return; }
+    const im = e.target.closest('[data-irmes]'); if (im) { e.stopPropagation(); const [y, m] = im.dataset.irmes.split('-').map(Number); vy = y; vm = m - 1; selDay = null; closeAll(); render(); scrollTo({ top: 0, behavior: 'smooth' }); return; }
+  }
   if ($('det').dataset.modo === 'mes') {
     const py = e.target.closest('[data-py]'); if (py) { e.stopPropagation(); pickY += +py.dataset.py; openMes(); return; }
     const pm = e.target.closest('[data-pm]'); if (pm) { e.stopPropagation(); if (pm.dataset.pm === 'hoje') { vy = today.getFullYear(); vm = today.getMonth(); } else { vy = pickY; vm = +pm.dataset.pm; } selDay = null; closeAll(); render(); return; }
@@ -599,6 +621,7 @@ document.querySelector('.app').addEventListener('click', e => {
   const ic = e.target.closest('[data-inc]'); if (ic) { openInc(ic.dataset.inc); return; }
   if (e.target.closest('[data-novaent]')) { openForm(null, 'entrada'); return; }
   const tc = e.target.closest('[data-tc]'); if (tc) { tipoC = tc.dataset.tc; render(); return; }
+  const rk = e.target.closest('[data-rs]'); if (rk) { openResumo(rk.dataset.rs); return; }
   if (e.target.closest('[data-mesp]')) { pickY = vy; openMes(); return; }
   const hs = e.target.closest('[data-hist]'); if (hs) { histSel = hs.dataset.hist; drawHist(); return; }
   const im = e.target.closest('[data-irmes]'); if (im) { const [y, m] = im.dataset.irmes.split('-').map(Number); vy = y; vm = m - 1; selDay = null; render(); scrollTo({ top: 0, behavior: 'smooth' }); return; }
