@@ -1,0 +1,25 @@
+name: Lembretes de vencimento
+on:
+  schedule:
+    - cron: '47 11 * * *'   # 8h47 em Brasília (UTC−3); o GitHub costuma atrasar alguns minutos → chega por volta das 9h
+  workflow_dispatch:
+    inputs:
+      teste:
+        description: 'Mandar uma notificação de teste para todos os aparelhos'
+        type: boolean
+        default: true
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm i --no-save --no-audit --no-fund firebase-admin@12 web-push@3
+      - run: node scripts/lembretes.mjs
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+          TESTE: ${{ github.event_name == 'workflow_dispatch' && inputs.teste }}
+          TZ: America/Sao_Paulo

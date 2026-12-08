@@ -106,11 +106,20 @@ var hh = new Date().getHours(); if (hh >= 18 || hh < 5) document.documentElement
       <div class="seg" id="tema" role="group" aria-label="Tema" style="margin:0"><button type="button" data-tema="sistema">Sistema</button><button type="button" data-tema="claro">Claro</button><button type="button" data-tema="escuro">Escuro</button></div>
     </div>
     <div class="set">
+      <h2 style="margin-top:0">Notificações</h2>
+      <div id="pushw">
+        <p id="pusht">Um aviso às 9h no dia do vencimento das contas que ainda não foram pagas.</p>
+        <button class="bt p" id="pushb">Ativar notificações neste aparelho</button>
+      </div>
+      <span class="lbl">Avisar também com antecedência</span>
+      <div class="opts" id="opts" style="margin-top:6px"></div>
+      <p class="hint">Vale só para este aparelho.</p>
+    </div>
+    <div class="set">
       <h2 style="margin-top:0" id="avt">Me avisar</h2>
       <div id="av-ios">
-      <p>O calendário do iPhone avisa antes de cada vencimento, todo mês. Esta escolha vale só para este aparelho.</p>
-      <div class="opts" id="opts"></div>
-      <button class="bt p" id="ics">Adicionar ao calendário do iPhone</button>
+      <p>Outra opção: o calendário do iPhone avisa antes de cada vencimento, todo mês, com a mesma antecedência escolhida acima.</p>
+      <button class="bt s" id="ics">Adicionar ao calendário do iPhone</button>
       <div class="step"><b>1</b><span>Toque no botão acima.</span></div>
       <div class="step"><b>2</b><span>Na tela que abrir, toque em “Adicionar tudo”.</span></div>
       </div>

@@ -37,6 +37,8 @@ incomes: [{ id, name, amount, day, note, quem?, rec, start?, end?, ym?, vals? }]
 compras: [{ id, name, amount (0 = sem valor), prio: urg|logo|dia, quem, note, criado: AAAA-MM-DD, done?: AAAA-MM-DD }]  // lembretes, fora do balanço
 pessoas: ["Nome", …]   // pessoas da casa (Ajustes); quem = um desses nomes, vazio = da casa (dos dois)
 membros: { <uid>: "Nome" }
+vapid:   { pub, priv }   // chaves Web Push, criadas pelo app na 1ª ativação (base64url: ponto público bruto, JWK d)
+push:    { <aparelho>: { sub, uid, nome, aparelho, aviso, desde, ult? } }   // inscrições; ult = último dia avisado
 sample:  boolean (contas de exemplo)
 ```
 Pagamentos são gravados campo a campo (`FieldPath('paid', ym, id)`) para duas pessoas não se
@@ -48,6 +50,11 @@ Importar (Ajustes): backup completo substitui tudo; JSON com `"modo": "adicionar
 com ids novos (usado para cadastrar contas em lote sem colocar dados pessoais no repositório público).
 
 ## Lembretes
+Notificações (Web Push): Ajustes → Notificações inscreve o aparelho (no iPhone só com o app na Tela de Início).
+`.github/workflows/lembretes.yml` roda `scripts/lembretes.mjs` todo dia às 8h47 de Brasília: lê o documento com a
+conta de serviço (segredo `FIREBASE_SA` no GitHub) e avisa contas não pagas que vencem hoje e daqui a `aviso` dias.
+Rodar manualmente (Actions → Run workflow) manda uma notificação de teste. Inscrições mortas (404/410) são removidas.
+
 O app não envia notificações próprias. No iPhone (detectado pelo navegador) gera um `.ics` com eventos mensais (RRULE) e alarmes
 (VALARM) para o calendário do iPhone; no Android mostra links da Google Agenda; no computador, os dois.
 

@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.15.0';
+const VERSAO = '1.16.0';
 // Demonstração: abrir com ?demo usa dados fictícios só nesta aba (sessionStorage), sem login e sem nuvem.
 const DEMO = new URLSearchParams(location.search).has('demo');
 const $ = id => document.getElementById(id);
@@ -379,6 +379,7 @@ function render() {
   const gb = S.bills.filter(aindaVale);
   $('gl').innerHTML = gb.length ? gb.map(b => `<a href="${esc(gcal(b))}" target="_blank" rel="noopener">${esc(b.name)}<span>+ Adicionar</span></a>`).join('') : '<div class="sub">Cadastre contas primeiro.</div>';
   // ajustes
+  if (location.hash === '#ajustes') drawPush();
   $('nosync').hidden = modo === 'nuvem'; $('sair').hidden = modo !== 'nuvem';
   if (modo === 'local') {
     $('who').textContent = PREF.nome || 'Este aparelho'; $('whoe').textContent = 'Modo local'; $('av').textContent = (PREF.nome || '?').charAt(0).toUpperCase();
@@ -406,6 +407,7 @@ function route() {
   $('vt').textContent = TT[v]; $('add').hidden = v === 'ajustes'; document.querySelector('.hd').hidden = v === 'inicio'; document.querySelector('.hd .mon').style.display = v === 'compras' || v === 'ajustes' ? 'none' : '';
   const ab = TABS.map(([k, l, s]) => `<a href="#${k}"${k === v ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24">${s}</svg>${l}</a>`);
   ab.splice(2, 0, '<span aria-hidden="true"></span>'); $('tabs').innerHTML = ab.join('');
+  if (v === 'ajustes') drawPush();
   animarEntrada(v);
   scrollTo(0, 0);
 }
@@ -717,7 +719,7 @@ document.querySelector('.app').addEventListener('click', e => {
   if (e.target.closest('#upmais')) { PREF.verUp = !PREF.verUp; savePref(); render(); if (!PREF.verUp) $('upt').scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
   if (e.target.closest('#pgbtn')) { PREF.verPg = !PREF.verPg; savePref(); render(); return; }
   const d = e.target.closest('[data-day]'); if (d) { const n = +d.dataset.day; selDay = selDay === n ? null : n; render(); return; }
-  const a = e.target.closest('[data-av]'); if (a) { PREF.aviso = +a.dataset.av; savePref(); render(); return; }
+  const a = e.target.closest('[data-av]'); if (a) { PREF.aviso = +a.dataset.av; savePref(); render(); if (PREF.push && PREF.dev && modo === 'nuvem') F.updateDoc(ref, new F.FieldPath('push', PREF.dev, 'aviso'), PREF.aviso).catch(() => { }); return; }
   const f = e.target.closest('[data-f]'); if (f) setFilt(f.dataset.f);
 });
 function setFilt(v) { filt = v; for (const x of document.querySelectorAll('[data-f]')) x.setAttribute('aria-pressed', x.dataset.f === v); render(); }
@@ -730,8 +732,57 @@ $('ics').onclick = () => {
   if (!S.bills.filter(aindaVale).length) { toast('Nenhuma conta futura para adicionar.'); return; }
   baixarIcs(S.bills.filter(aindaVale), 'contas-do-mes.ics');
 };
+// ---------- notificações (Web Push) ----------
+// O app cria as chaves VAPID na primeira ativação e guarda no documento (`vapid`); cada aparelho grava sua
+// inscrição em `push.<id>`. O GitHub Actions (scripts/lembretes.mjs) manda os avisos todo dia de manhã.
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const deB64u = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - t.length % 4) % 4)), c => c.charCodeAt(0));
+const pushOk = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+async function chaveVapid() {
+  if (S.vapid && S.vapid.pub) return S.vapid.pub;
+  const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const v = { pub: b64u(await crypto.subtle.exportKey('raw', k.publicKey)), priv: (await crypto.subtle.exportKey('jwk', k.privateKey)).d };
+  await F.updateDoc(ref, 'vapid', v); S.vapid = v; return v.pub;
+}
+async function drawPush() {
+  const t = $('pusht'), b = $('pushb'); b.hidden = false;
+  if (DEMO || modo !== 'nuvem') { t.textContent = 'As notificações funcionam com a conta conectada.'; b.hidden = true; return; }
+  if (!pushOk()) {
+    t.textContent = IOS && !instalado() ? 'No iPhone, as notificações só funcionam com o app na Tela de Início: no Safari, toque em Compartilhar → Adicionar à Tela de Início e abra o app por lá.' : 'Este navegador não aceita notificações.';
+    b.hidden = true; return;
+  }
+  if (Notification.permission === 'denied') { t.textContent = IOS ? 'As notificações estão bloqueadas. Libere em Ajustes do iPhone → Notificações → Contas.' : 'As notificações estão bloqueadas. Libere nas configurações do navegador para este site.'; b.hidden = true; return; }
+  let sub = null; try { sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription(); } catch (e) { }
+  const on = !!(sub && PREF.dev && S.push && S.push[PREF.dev]);
+  t.textContent = on ? 'Ativadas neste aparelho ✓ Um aviso por volta das 9h no dia do vencimento das contas que ainda não foram pagas.' : 'Um aviso por volta das 9h no dia do vencimento das contas que ainda não foram pagas.';
+  b.textContent = on ? 'Desativar neste aparelho' : 'Ativar notificações neste aparelho'; b.className = on ? 'bt s' : 'bt p'; b.dataset.on = on ? '1' : '';
+}
+$('pushb').onclick = async () => {
+  const b = $('pushb'); b.disabled = true;
+  try {
+    const reg = await navigator.serviceWorker.ready;
+    if (b.dataset.on) {
+      const sub = await reg.pushManager.getSubscription(); if (sub) await sub.unsubscribe();
+      if (PREF.dev) await F.updateDoc(ref, new F.FieldPath('push', PREF.dev), F.deleteField());
+      PREF.push = false; savePref(); toast('Notificações desativadas neste aparelho');
+    } else {
+      if (await Notification.requestPermission() !== 'granted') { toast('Sem permissão para notificar.'); return; }
+      const pub = await chaveVapid();
+      let sub = await reg.pushManager.getSubscription();
+      if (sub && b64u(sub.options.applicationServerKey || new ArrayBuffer(0)) !== pub) { await sub.unsubscribe(); sub = null; }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deB64u(pub) });
+      if (!PREF.dev) PREF.dev = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const info = { sub: JSON.parse(JSON.stringify(sub)), uid, nome: meuNome(), aparelho: IOS ? 'iPhone' : ANDROID ? 'Android' : 'Computador', aviso: +PREF.aviso, desde: hojeStr() };
+      await F.updateDoc(ref, new F.FieldPath('push', PREF.dev), info);
+      S.push = { ...(S.push || {}), [PREF.dev]: info }; PREF.push = true; savePref();
+      reg.showNotification('Notificações ativadas ✓', { body: 'Você vai receber os lembretes de vencimento por volta das 9h.', icon: 'icons/icon-192.png?v=4', tag: 'ativou' });
+    }
+  } catch (e) { toast('Não foi possível ativar. Tente de novo.'); }
+  finally { b.disabled = false; drawPush(); }
+};
 // Ajustes → Me avisar: iPhone usa o calendário do iPhone (.ics); Android usa a Google Agenda; no computador, os dois.
-$('avt').textContent = IOS ? 'Me avisar no calendário do iPhone' : ANDROID ? 'Me avisar na agenda do Android' : 'Me avisar na agenda';
+$('avt').textContent = IOS ? 'Calendário do iPhone' : ANDROID ? 'Agenda do Android' : 'Agenda';
 $('av-ios').hidden = ANDROID; $('av-and').hidden = IOS;
 if (!IOS && !ANDROID) $('av-andp').textContent = 'Ou, se usa Google Agenda, toque em cada conta:';
 $('exp').onclick = async () => {
@@ -843,7 +894,7 @@ async function iniciarNuvem() {
         return;
       }
       const d = sn.data();
-      S = { bills: Array.isArray(d.bills) ? d.bills : [], incomes: Array.isArray(d.incomes) ? d.incomes : [], compras: Array.isArray(d.compras) ? d.compras : [], pessoas: Array.isArray(d.pessoas) ? d.pessoas : [], paid: d.paid || {}, membros: d.membros || {}, sample: !!d.sample };
+      S = { bills: Array.isArray(d.bills) ? d.bills : [], incomes: Array.isArray(d.incomes) ? d.incomes : [], compras: Array.isArray(d.compras) ? d.compras : [], pessoas: Array.isArray(d.pessoas) ? d.pessoas : [], paid: d.paid || {}, membros: d.membros || {}, sample: !!d.sample, vapid: d.vapid || null, push: d.push || {} };
       // Nome escolhido no modo local vira o nome desta pessoa na nuvem, se ainda não tiver um.
       if (PREF.nome && !(S.membros && S.membros[uid]) && !sn.metadata.fromCache) { S.membros = { ...S.membros, [uid]: PREF.nome }; F.updateDoc(ref, new F.FieldPath('membros', uid), PREF.nome).catch(() => { }); }
       render();
