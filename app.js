@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.17.0';
+const VERSAO = '1.18.0';
 // Demonstração: abrir com ?demo usa dados fictícios só nesta aba (sessionStorage), sem login e sem nuvem.
 const DEMO = new URLSearchParams(location.search).has('demo');
 const $ = id => document.getElementById(id);
@@ -799,7 +799,7 @@ $('pushb').onclick = async () => {
       const info = { sub: JSON.parse(JSON.stringify(sub)), uid, nome: meuNome(), aparelho: IOS ? 'iPhone' : ANDROID ? 'Android' : 'Computador', aviso: +PREF.aviso, desde: hojeStr() };
       await F.updateDoc(ref, new F.FieldPath('push', PREF.dev), info);
       S.push = { ...(S.push || {}), [PREF.dev]: info }; PREF.push = true; savePref();
-      reg.showNotification('Notificações ativadas ✓', { body: 'Você vai receber os lembretes de vencimento por volta das 9h.', icon: 'icons/icon-192.png?v=4', tag: 'ativou' });
+      reg.showNotification('Notificações ativadas ✓', { body: 'Você vai receber os lembretes de vencimento por volta das 9h.', icon: 'icons/icon-192.png?v=5', tag: 'ativou' });
     }
   } catch (e) { toast('Não foi possível ativar. Tente de novo.'); }
   finally { b.disabled = false; drawPush(); }

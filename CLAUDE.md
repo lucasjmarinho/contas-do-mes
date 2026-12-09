@@ -21,7 +21,7 @@ a partir da branch `main` (raiz). Não há etapa de build: os arquivos são serv
   `entry.js` que reexporta as funções importadas em `app.js` (ver `iniciarNuvem`).
 - `sw.js` — service worker (offline e atualização). **Aumente `VERSAO` em `sw.js` e `VERSAO`
   em `app.js` a cada mudança publicada**, para os celulares pegarem a versão nova.
-- `manifest.webmanifest`, `icons/` — instalação na tela inicial (ícone em `icons/icon.svg`).
+- `manifest.webmanifest`, `icons/` — instalação na tela inicial (ícone em `icons/icon.svg`: moeda dourada com casa, fundo oceano; PNGs gerados do SVG, maskable com escala .8 no grupo `#arte`; ao trocar, aumente o `?v=` em index.html, manifest e app.js).
 - `firestore.rules` — modelo das regras do Firestore (os e-mails reais ficam só no Console).
 
 ## Modelo de dados (casas/{CASA})
