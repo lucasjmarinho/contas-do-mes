@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.16.0';
+const VERSAO = '1.17.0';
 // Demonstração: abrir com ?demo usa dados fictícios só nesta aba (sessionStorage), sem login e sem nuvem.
 const DEMO = new URLSearchParams(location.search).has('demo');
 const $ = id => document.getElementById(id);
@@ -102,7 +102,8 @@ function dadosDemo() {
     { id: 'd13', name: 'Presente de aniversário', amount: 150, day: 27, cat: 'Família', quem: 'Ana', note: '', rec: false, ym: cur }];
   const incomes = [{ id: 'e1', name: 'Salário', amount: 4800, day: 5, quem: 'Ana', note: '', rec: true, start: ini },
     { id: 'e2', name: 'Salário', amount: 3900, day: 6, quem: 'Bruno', note: '', rec: true, start: ini },
-    { id: 'e3', name: 'Freela', amount: 600, day: 15, quem: 'Bruno', note: '', rec: false, ym: ymAdd(cur, -1) }];
+    { id: 'e3', name: 'Freela', amount: 600, day: 15, quem: 'Bruno', note: '', rec: false, ym: ymAdd(cur, -1), rcb: ymAdd(cur, -1) + '-15' },
+    { id: 'e4', name: 'Venda da bicicleta', amount: 450, day: dia, quem: 'Ana', note: '', rec: false, ym: cur }];
   const paid = {};
   for (let ym = ini; ym <= cur; ym = ymAdd(ym, 1)) { paid[ym] = {}; for (const b of bills) if (visivel(b, ym) && (ym < cur || b.day < dia)) paid[ym][b.id] = { d: ym + '-' + pad(Math.min(b.day, 28)) }; }
   const ha = n => { const d = new Date(today); d.setDate(d.getDate() - n); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
@@ -138,6 +139,11 @@ const comVal = ym => b => temVal(b, ym) ? { ...b, amount: b.vals[ym], base: b.am
 const doMes = (y, m) => { const ym = ymOf(y, m); return S.bills.filter(b => visivel(b, ym)).map(comVal(ym)); };
 // Entradas (salários e rendas extras) seguem a mesma regra de repetição das contas.
 const entMes = (y, m) => { const ym = ymOf(y, m); return (S.incomes || []).filter(b => visivel(b, ym)).map(comVal(ym)).sort((a, b) => a.day - b.day || a.name.localeCompare(b.name)); };
+// Entrada recebida: as que repetem contam a partir do dia de recebimento; as pontuais só depois de confirmadas (rcb).
+const recebida = (b, y, m) => isRec(b) ? dueDate(b, y, m) <= today : !!b.rcb;
+const somaRec = (l, y, m) => l.filter(b => recebida(b, y, m)).reduce((a, b) => a + b.amount, 0);
+// Pontuais cuja data já chegou e ainda não foram confirmadas ("Recebeu?"); "Ainda não" adia para o dia seguinte.
+const aConfirmar = () => (S.incomes || []).filter(b => !isRec(b) && !b.rcb && b.ym && b.adiado !== hojeStr() && (() => { const [y, m] = b.ym.split('-').map(Number); return dueDate(b, y, m - 1) <= today; })());
 const pessoas = () => (S.pessoas || []).filter(Boolean);
 // De quem é: um nome da lista de pessoas; vazio = da casa (dos dois).
 const quemDe = b => b.quem && pessoas().includes(b.quem) ? b.quem : '';
@@ -174,7 +180,7 @@ const row = b => {
   const p = isPaid(b, ymOf(vy, vm)); const [c, t] = status(b);
   return `<div class="it${p ? ' paid' : ''}" data-open="${esc(b.id)}" role="button" tabindex="0">${icon(b.cat)}<div><div class="nm">${esc(b.name)}${isParc(b) ? `<small class="pc">${parcN(b, ymOf(vy, vm))}/${b.parc}</small>` : isRec(b) ? REC : ''}</div><span class="tag ${c}">${esc(t)}</span>${quemDe(b) ? `<span class="qm" style="color:${corQuem(quemDe(b))}">${esc(quemDe(b))}</span>` : ''}</div><div class="amt">${brl(b.amount)}${b.base != null ? '<small>só este mês</small>' : ''}</div><button class="ck" data-pay="${esc(b.id)}" aria-label="${p ? 'Desmarcar' : 'Marcar como paga'}: ${esc(b.name)}">${CK}</button></div>`;
 };
-const rowInc = b => `<div class="it inc" data-inc="${esc(b.id)}" role="button" tabindex="0"><span class="ic" style="color:#2b8a3e;background:light-dark(#dff5e3,#16321f)"><svg viewBox="0 0 24 24">${P.entrada}</svg></span><div><div class="nm">${esc(b.name)}${isRec(b) ? REC : ''}</div><span class="tag ok">${isRec(b) ? 'Todo mês' : 'Extra'} · dia ${Math.min(b.day, dim(vy, vm))}</span>${quemDe(b) ? `<span class="qm" style="color:${corQuem(quemDe(b))}">${esc(quemDe(b))}</span>` : ''}</div><div class="amt pos">+ ${brl(b.amount)}${b.base != null ? '<small>só este mês</small>' : ''}</div></div>`;
+const rowInc = b => `<div class="it inc" data-inc="${esc(b.id)}" role="button" tabindex="0"><span class="ic" style="color:#2b8a3e;background:light-dark(#dff5e3,#16321f)"><svg viewBox="0 0 24 24">${P.entrada}</svg></span><div><div class="nm">${esc(b.name)}${isRec(b) ? REC : ''}</div>${(() => { const r = recebida(b, vy, vm), d = Math.min(b.day, dim(vy, vm)), conf = !isRec(b) && !r && dueDate(b, vy, vm) <= today; return `<span class="tag ${r ? 'ok' : conf ? 'late' : 'soon'}">${r ? (isRec(b) ? 'Todo mês' : 'Extra') + ' · recebido' : conf ? 'Confirmar recebimento' : 'A receber · dia ' + d}</span>`; })()}${quemDe(b) ? `<span class="qm" style="color:${corQuem(quemDe(b))}">${esc(quemDe(b))}</span>` : ''}</div><div class="amt ${recebida(b, vy, vm) ? 'pos' : 'arec'}">+ ${brl(b.amount)}${b.base != null ? '<small>só este mês</small>' : ''}</div></div>`;
 const sorted = () => doMes(vy, vm).sort((a, b) => a.day - b.day || a.name.localeCompare(b.name));
 
 // Anima o número do topo do valor antigo até o novo.
@@ -203,7 +209,7 @@ let histSel = null;
 function drawHist() {
   const fim = ymOf(vy, vm), ini = inicioApp(), meses = [];
   for (let i = 5; i >= 0; i--) { const ym = ymAdd(fim, -i); if (ym >= ini) meses.push(ym); }
-  const dados = meses.map(ym => { const [y, m] = ym.split('-').map(Number); const bs = doMes(y, m - 1); return { ym, m: m - 1, e: entMes(y, m - 1).reduce((a, b) => a + b.amount, 0), c: bs.reduce((a, b) => a + b.amount, 0), p: bs.filter(b => isPaid(b, ym)).reduce((a, b) => a + b.amount, 0) }; });
+  const dados = meses.map(ym => { const [y, m] = ym.split('-').map(Number); const bs = doMes(y, m - 1); return { ym, m: m - 1, e: somaRec(entMes(y, m - 1), y, m - 1), c: bs.reduce((a, b) => a + b.amount, 0), p: bs.filter(b => isPaid(b, ym)).reduce((a, b) => a + b.amount, 0) }; });
   $('histw').hidden = !dados.some(d => d.e || d.c);
   if ($('histw').hidden) return;
   if (!histSel || !meses.includes(histSel)) histSel = fim;
@@ -281,7 +287,7 @@ const LIM = 6;   // quantos cartões de "Próximas contas" aparecem antes de "Ve
 // Folha com as contas e entradas de uma pessoa no mês (tocando no balanço).
 function openPessoa(q) {
   const ym = ymOf(vy, vm), bs = sorted().filter(b => quemDe(b) === q), es = entMes(vy, vm).filter(b => quemDe(b) === q);
-  const tb = bs.reduce((a, b) => a + b.amount, 0), te = es.reduce((a, b) => a + b.amount, 0), fp = bs.filter(b => !isPaid(b, ym)).reduce((a, b) => a + b.amount, 0);
+  const tb = bs.reduce((a, b) => a + b.amount, 0), te = somaRec(es, vy, vm), fp = bs.filter(b => !isPaid(b, ym)).reduce((a, b) => a + b.amount, 0);
   $('det').innerHTML = `<div class="grab"></div><div class="dh"><span class="ic" style="background:${corQuem(q)};color:#fff;font-weight:700;font-size:20px">${q ? esc(q.charAt(0).toUpperCase()) : '⌂'}</span><div><div class="nm" style="font-size:18px">${q ? esc(q) : 'Da casa (dos dois)'}</div><span class="sub">${MES[vm][0].toUpperCase() + MES[vm].slice(1)} de ${vy}</span></div></div>
   <div class="bt3" style="margin-top:14px"><div><span>Entradas</span><b class="pos">${brl(te)}</b></div><div><span>Contas</span><b>${brl(tb)}</b></div><div><span>${te - tb < 0 ? 'Falta' : 'Sobra'}</span><b class="${te - tb < 0 ? 'neg' : 'sob'}">${brl(Math.abs(te - tb))}</b></div></div>
   ${es.length ? `<h2>Entradas</h2><div class="list">${es.map(rowInc).join('')}</div>` : ''}
@@ -308,12 +314,12 @@ function render() {
   $('late').textContent = late.length ? `${late.length} conta${late.length > 1 ? 's' : ''} atrasada${late.length > 1 ? 's' : ''} · ${brl(late.reduce((s, b) => s + b.amount, 0))} ›` : '';
   $('sample').hidden = !S.sample;
   // Balanço do mês: entradas − contas, no total e por pessoa.
-  const ents = entMes(vy, vm), totE = ents.reduce((a, b) => a + b.amount, 0), sobra = totE - tot;
+  const ents = entMes(vy, vm), totE = somaRec(ents, vy, vm), aRec = ents.reduce((a, b) => a + b.amount, 0) - totE, sobra = totE - tot;
   if (!ents.length) $('bal').innerHTML = bills.length ? `<button class="bal0" data-novaent><span>Cadastre as entradas do mês (salários e extras) para ver quanto sobra</span><b>+ Entrada</b></button>` : '';
   else {
-    const grupos = [...pessoas(), ''].map(q => { const e = ents.filter(b => quemDe(b) === q).reduce((a, b) => a + b.amount, 0), c = bills.filter(b => quemDe(b) === q).reduce((a, b) => a + b.amount, 0); return { q, e, c }; }).filter(g => g.e || g.c);
-    const porPessoa = pessoas().length && grupos.length > 1 ? `<div class="bp">${grupos.map(g => `<button data-pessoa="${esc(g.q)}" aria-label="Ver contas de ${g.q ? esc(g.q) : 'da casa'}"><span class="dot" style="background:${corQuem(g.q)}"></span><b>${g.q ? esc(g.q) : 'Da casa'}</b><small>${g.e ? 'entra ' + brl(g.e) + ' · ' : ''}contas ${brl(g.c)}</small><em class="${g.e - g.c < 0 ? 'neg' : ''}">${g.e - g.c < 0 ? '− ' : ''}${brl(Math.abs(g.e - g.c))}</em><i class="chev">›</i></button>`).join('')}</div>` : '';
-    $('bal').innerHTML = `<div class="bt3"><div><span>Entradas</span><b class="pos">${brl(totE)}</b></div><div><span>Contas</span><b>${brl(tot)}</b></div><div><span>${sobra < 0 ? 'Falta' : 'Sobra'}</span><b class="${sobra < 0 ? 'neg' : 'sob'}">${brl(Math.abs(sobra))}</b></div></div>${porPessoa}`;
+    const grupos = [...pessoas(), ''].map(q => { const e = somaRec(ents.filter(b => quemDe(b) === q), vy, vm), c = bills.filter(b => quemDe(b) === q).reduce((a, b) => a + b.amount, 0); return { q, e, c }; }).filter(g => g.e || g.c);
+    const porPessoa = pessoas().length && grupos.length > 1 ? `<div class="bp">${grupos.map(g => `<button data-pessoa="${esc(g.q)}" aria-label="Ver contas de ${g.q ? esc(g.q) : 'da casa'}"><span class="dot" style="background:${corQuem(g.q)}"></span><b>${g.q ? esc(g.q) : 'Da casa'}</b><small>${g.e ? 'recebeu ' + brl(g.e) + ' · ' : ''}contas ${brl(g.c)}</small><em class="${g.e - g.c < 0 ? 'neg' : ''}">${g.e - g.c < 0 ? '− ' : ''}${brl(Math.abs(g.e - g.c))}</em><i class="chev">›</i></button>`).join('')}</div>` : '';
+    $('bal').innerHTML = `<div class="bt3"><div><span>Entradas</span><b class="pos">${brl(totE)}</b></div><div><span>Contas</span><b>${brl(tot)}</b></div><div><span>${sobra < 0 ? 'Falta' : 'Sobra'}</span><b class="${sobra < 0 ? 'neg' : 'sob'}">${brl(Math.abs(sobra))}</b></div></div>${aRec > 0.004 ? `<p class="arecl">Ainda a receber: <b>${brl(aRec)}</b>. Quando tudo cair, ${sobra + aRec < 0 ? 'faltam' : 'sobram'} <b>${brl(Math.abs(sobra + aRec))}</b>.</p>` : ''}${porPessoa}`;
   }
   // Destaque: contas que vencem hoje ou amanhã (só no mês atual).
   const atual = vy === today.getFullYear() && vm === today.getMonth();
@@ -346,7 +352,7 @@ function render() {
   // Início resumido: balanço, maior gasto e comparação com o mês anterior, cada um abre ao tocar.
   const linha = (dado, cor, a, sub) => `<button class="rl" ${dado}><i style="background:${cor}"></i><span><span class="a">${a}</span><small>${sub}</small></span><em>›</em></button>`;
   const rs = [];
-  if (ents.length) rs.push(linha('data-rs="bal"', sobra < 0 ? '#e03131' : '#2f9e44', `${sobra < 0 ? 'Falta' : 'Sobra'} <b>${brl(Math.abs(sobra))}</b> este mês`, pessoas().length ? 'por pessoa: ' + [...pessoas(), 'da casa'].join(', ').replace(/, ([^,]*)$/, ' e $1') : `entradas ${brl(totE)} · contas ${brl(tot)}`));
+  if (ents.length) rs.push(linha('data-rs="bal"', sobra < 0 ? '#e03131' : '#2f9e44', `${sobra < 0 ? 'Falta' : 'Sobra'} <b>${brl(Math.abs(sobra))}</b> este mês`, aRec > 0.004 ? `ainda a receber ${brl(aRec)}` : pessoas().length ? 'por pessoa: ' + [...pessoas(), 'da casa'].join(', ').replace(/, ([^,]*)$/, ' e $1') : `entradas ${brl(totE)} · contas ${brl(tot)}`));
   else if (bills.length) rs.push(linha('data-novaent', '#2f9e44', 'Cadastre as <b>entradas</b> do mês', 'salários e extras, para ver quanto sobra'));
   if (cs.length) rs.push(linha('data-rs="cat"', cat(cs[0][0])[1], `<b>${esc(cs[0][0])}</b> é o maior gasto`, `${Math.round(cs[0][1] / tot * 100)}% · ${brl(cs[0][1])}`));
   if (bills.length || ents.length) {
@@ -357,7 +363,9 @@ function render() {
   $('stk').innerHTML = cs.map(([k, v]) => `<i style="flex:${v};background:${cat(k)[1]}"></i>`).join('') || '<i style="flex:1;background:var(--line)"></i>';
   $('lg').innerHTML = cs.map(([k, v]) => `<div><i style="background:${cat(k)[1]}"></i><span>${esc(k)}</span><em>${Math.round(v / tot * 100)}%</em><b>${brl(v)}</b></div>`).join('') || '<div class="sub">Sem dados.</div>';
   $('ent').innerHTML = ents.length ? ents.map(rowInc).join('') : '<div class="empty">Nenhuma entrada neste mês.<br>Toque no + para adicionar salário ou renda extra.</div>';
-  $('entot').innerHTML = ents.length ? `Total de entradas em ${MES[vm]}: <b>${brl(totE)}</b>` : '';
+  $('entot').innerHTML = ents.length ? `Recebido em ${MES[vm]}: <b>${brl(totE)}</b>${aRec > 0.004 ? ` · a receber: <b>${brl(aRec)}</b>` : ''}` : '';
+  // "Recebeu?": entradas pontuais cuja data chegou (de qualquer mês).
+  $('rcb').innerHTML = aConfirmar().map(b => { const [y, m] = b.ym.split('-').map(Number), dt = dueDate(b, y, m - 1), hj = +dt === +today; return `<div class="rcbc"><div class="tp"><span class="ib"><svg viewBox="0 0 24 24">${P.entrada}</svg></span><div class="q"><small>Recebeu?</small><div class="nm">${esc(b.name)}${quemDe(b) ? ' · ' + esc(quemDe(b)) : ''}</div><span>${brl(b.amount)} · ${hj ? 'era para cair hoje' : 'era para cair em ' + dt.getDate() + ' de ' + MES[dt.getMonth()].slice(0, 3)}</span></div></div><div class="bts"><button class="bt" data-rcbsim="${esc(b.id)}">Sim, recebi</button><button class="bt nao" data-rcbnao="${esc(b.id)}">Ainda não</button></div></div>`; }).join('');
   for (const x of document.querySelectorAll('[data-tc]')) x.setAttribute('aria-pressed', x.dataset.tc === tipoC);
   $('vc-entradas').hidden = tipoC !== 'entradas'; $('vc-contas').hidden = tipoC !== 'contas'; $('vc-cal').hidden = tipoC !== 'calendario';
   if (document.activeElement !== $('f-pessoas')) $('f-pessoas').value = pessoas().join(', ');
@@ -496,6 +504,12 @@ function openDet(id) {
   <button class="bt d" data-act="del">${isRec(b) ? 'Excluir de todos os meses' : 'Excluir conta'}</button>`;
   $('det').dataset.id = id; $('det').dataset.modo = 'conta'; $('ovd').classList.add('on');
 }
+function marcarRecebida(id, sim) {
+  const prev = snap(), b = S.incomes.find(x => x.id === id); if (!b) return;
+  S.incomes = S.incomes.map(x => { if (x.id !== id) return x; const n = { ...x }; if (sim === null) delete n.rcb; else if (sim) { n.rcb = hojeStr(); delete n.adiado; } else n.adiado = hojeStr(); return n; });
+  render(); gravar({ incomes: S.incomes });
+  toast(sim === null ? `“${b.name}” voltou para a receber` : sim ? `“${b.name}” recebida ✓ Já conta no balanço` : 'Tudo bem, pergunto de novo amanhã', prev);
+}
 function openInc(id) {
   const b0 = (S.incomes || []).find(x => x.id === id); if (!b0) return;
   const b = comVal(ymOf(vy, vm))(b0);
@@ -503,7 +517,8 @@ function openInc(id) {
   <div class="dv pos">+ ${brl(b.amount)}</div>
   <div class="kv">${b.base != null ? `<div><span>Valor normal</span><b>+ ${brl(b.base)} <small class="sub">(${MES[vm]} está diferente)</small></b></div>` : ''}<div><span>Repetição</span><b>${repTxt(b)}</b></div><div><span>Recebe</span><b>${isRec(b) ? 'todo dia ' + b.day : 'dia ' + b.day}</b></div>${pessoas().length ? `<div><span>De quem</span><b>${esc(quemDe(b) || 'Da casa (dos dois)')}</b></div>` : ''}${b.note ? `<div><span>Obs.</span><b>${esc(b.note)}</b></div>` : ''}</div>
   ${isRec(b) ? (b.base != null ? `<button class="bt s" data-act="ivalnorm">Voltar ao valor normal em ${MES[vm]}</button>` : `<button class="bt s" data-act="ivalmes">Valor diferente só em ${MES[vm]}</button>`) : ''}
-  <button class="bt p" data-act="iedit">Editar</button>
+  ${!isRec(b) ? (b.rcb ? '<button class="bt s" data-act="irnao">Desmarcar recebimento</button>' : '<button class="bt p" data-act="irsim">Sim, já recebi</button>') : ''}
+  <button class="bt ${isRec(b) ? 'p' : 's'}" data-act="iedit">Editar</button>
   ${isRec(b) ? '<button class="bt d" data-act="istop">Parar de repetir a partir deste mês</button>' : ''}
   <button class="bt d" data-act="idel">${isRec(b) ? 'Excluir de todos os meses' : 'Excluir entrada'}</button>`;
   $('det').dataset.id = id; $('det').dataset.modo = 'inc'; $('ovd').classList.add('on');
@@ -549,6 +564,7 @@ $('det').onclick = e => {
     S[k] = S[k].map(x => { if (x.id !== id) return x; const n = { ...x, vals: { ...x.vals } }; delete n.vals[ym]; if (!Object.keys(n.vals).length) delete n.vals; return n; });
     closeAll(); render(); gravar({ [k]: S[k] }); toast(`Valor normal de volta em ${MES[vm]}`, prev);
   }
+  if (a.dataset.act === 'irsim' || a.dataset.act === 'irnao') { closeAll(); marcarRecebida(id, a.dataset.act === 'irsim' ? true : null); return; }
   if (a.dataset.act === 'iedit') { closeAll(); openForm(S.incomes.find(x => x.id === id), 'entrada'); }
   if (a.dataset.act === 'istop') {
     const prev = snap(), b = S.incomes.find(x => x.id === id), end = prevYm(vy, vm);
@@ -669,6 +685,11 @@ $('form').onsubmit = e => {
     else delete vals[cur];
     if (Object.keys(vals).length) b.vals = vals;
   }
+  if (ent && !rec) {
+    if (old && old.rcb) b.rcb = old.rcb; else if (old && old.adiado) b.adiado = old.adiado;
+    const [yy, mm] = b.ym.split('-').map(Number);
+    if (!old && dueDate(b, yy, mm - 1) <= today) b.rcb = hojeStr();
+  }
   if (ent) { if (editId) S.incomes = S.incomes.map(x => x.id === editId ? b : x); else S.incomes.push(b); closeAll(); render(); gravar({ incomes: S.incomes }); toast(editId ? 'Entrada atualizada' : 'Entrada adicionada'); return; }
   if (editId) S.bills = S.bills.map(x => x.id === editId ? b : x); else S.bills.push(b);
   closeAll(); render(); gravar({ bills: S.bills }); toast(editId ? 'Conta atualizada' : 'Conta adicionada');
@@ -707,6 +728,8 @@ document.querySelector('.app').addEventListener('click', e => {
   const o = e.target.closest('[data-open]'); if (o) { openDet(o.dataset.open); return; }
   const ic = e.target.closest('[data-inc]'); if (ic) { openInc(ic.dataset.inc); return; }
   if (e.target.closest('[data-novaent]')) { openForm(null, 'entrada'); return; }
+  const rs1 = e.target.closest('[data-rcbsim]'), rn1 = e.target.closest('[data-rcbnao]');
+  if (rs1 || rn1) { marcarRecebida((rs1 || rn1).dataset[rs1 ? 'rcbsim' : 'rcbnao'], !!rs1); return; }
   const tc = e.target.closest('[data-tc]'); if (tc) { tipoC = tc.dataset.tc; render(); return; }
   const cpb = e.target.closest('[data-comprei]'); if (cpb) { toggleCompra(cpb.dataset.comprei); return; }
   const cpo = e.target.closest('[data-compra]'); if (cpo) { openCompra(cpo.dataset.compra); return; }
@@ -795,6 +818,7 @@ function limpa(b, conta) {
   const r = { id: String(b.id || ('c' + Math.random().toString(36).slice(2))), name: String(b.name).slice(0, 80), amount: Math.round((+b.amount || 0) * 100) / 100, day: Math.min(31, Math.max(1, parseInt(b.day, 10) || 1)), note: String(b.note || '').slice(0, 200), quem: String(b.quem || '').slice(0, 30) };
   if (conta) r.cat = CATS[b.cat] ? b.cat : 'Outros';
   if (b.vals && typeof b.vals === 'object') { const v = {}; for (const [k, x] of Object.entries(b.vals)) if (ymOk(k) && +x >= 0) v[k] = Math.round(+x * 100) / 100; if (Object.keys(v).length) r.vals = v; }
+  if (!conta) for (const k of ['rcb', 'adiado']) if (/^\d{4}-\d{2}-\d{2}$/.test(b[k])) r[k] = b[k];
   if (b.rec === false && ymOk(b.ym)) return { ...r, rec: false, ym: b.ym };
   return { ...r, rec: true, ...(conta && b.parc > 0 && ymOk(b.start) ? { parc: Math.min(120, parseInt(b.parc, 10)) } : {}), ...(ymOk(b.from) ? { from: b.from } : {}), ...(ymOk(b.start) ? { start: b.start } : {}), ...(ymOk(b.end) ? { end: b.end } : {}) };
 }

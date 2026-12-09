@@ -28,6 +28,9 @@ function vencem(dt) {
   return (d.bills || []).filter(b => visivel(b, ym) && Math.min(b.day, n) === dt.getDate() && !(d.paid && d.paid[ym] && d.paid[ym][b.id]))
     .map(b => ({ name: b.name, amount: b.vals && typeof b.vals[ym] === 'number' ? b.vals[ym] : b.amount }));
 }
+// Entradas pontuais cuja data chegou e ainda não foram confirmadas no app ("Recebeu?").
+const aConfirmar = (d.incomes || []).filter(b => b.rec === false && !b.rcb && b.ym && b.adiado !== hojeStr && (() => {
+  const [y, m] = b.ym.split('-').map(Number); return new Date(y, m - 1, Math.min(b.day, dim(y, m - 1))) <= hoje; })());
 const nomes = l => l.length <= 3 ? l.map(b => b.name).join(', ').replace(/, ([^,]*)$/, ' e $1') : l.slice(0, 2).map(b => b.name).join(', ') + ` e mais ${l.length - 2}`;
 const soma = l => brl(l.reduce((a, b) => a + b.amount, 0));
 
@@ -36,12 +39,14 @@ function mensagem(aviso) {
   const h = vencem(hoje), partes = [];
   let ant = [];
   if (aviso > 0) { const f = new Date(hoje); f.setDate(f.getDate() + aviso); ant = vencem(f); }
-  if (!h.length && !ant.length) return null;
+  const rc = aConfirmar;
+  if (!h.length && !ant.length && !rc.length) return null;
   const quando = aviso === 1 ? 'amanhã' : `em ${aviso} dias`;
   if (h.length) partes.push(`Hoje: ${soma(h)}.`);
   if (ant.length) partes.push(`${h.length ? 'E ' + quando + ': ' + nomes(ant) + ', ' : ''}${soma(ant)}.`);
-  const title = h.length ? `Vence hoje: ${nomes(h)}` : `Vence ${quando}: ${nomes(ant)}`;
-  return { title, body: partes.join(' ') + ' Toque para abrir.', tag: 'venc-' + hojeStr };
+  if (rc.length) partes.push(h.length || ant.length ? `E recebeu ${nomes(rc)} (${soma(rc)})? Confirme no app.` : `${soma(rc)} ${rc.length > 1 ? 'eram' : 'era'} para cair até hoje. Toque para confirmar se recebeu.`);
+  const title = h.length ? `Vence hoje: ${nomes(h)}` : ant.length ? `Vence ${quando}: ${nomes(ant)}` : `Recebeu ${nomes(rc)}?`;
+  return { title, body: partes.join(' ') + (rc.length ? '' : ' Toque para abrir.'), tag: 'venc-' + hojeStr };
 }
 
 const atual = {};

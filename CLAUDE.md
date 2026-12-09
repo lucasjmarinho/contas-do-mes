@@ -33,7 +33,9 @@ bills:   [{ id, name, amount, day (1–31), cat, note, quem?, rec, start?, end?,
          // parc: parcelado em N vezes (start = mês da parcela 1, end = start+N-1);
          //   from: mês em que a conta entrou no app — parcelas anteriores não aparecem
 paid:    { "AAAA-MM": { <billId>: { d: "AAAA-MM-DD", by: <uid> } } }
-incomes: [{ id, name, amount, day, note, quem?, rec, start?, end?, ym?, vals? }]   // entradas (salário, extra); mesma regra de repetição
+incomes: [{ id, name, amount, day, note, quem?, rec, start?, end?, ym?, vals?, rcb?, adiado? }]   // entradas (salário, extra); mesma regra de repetição
+         // só contam no balanço quando recebidas (`recebida`): as que repetem, a partir do dia; as pontuais (rec false)
+         // depois de confirmadas (rcb = data). Card "Recebeu?" no Início e na notificação; "Ainda não" grava adiado = hoje.
 compras: [{ id, name, amount (0 = sem valor), prio: urg|logo|dia, quem, note, criado: AAAA-MM-DD, done?: AAAA-MM-DD }]  // lembretes, fora do balanço
 pessoas: ["Nome", …]   // pessoas da casa (Ajustes); quem = um desses nomes, vazio = da casa (dos dois)
 membros: { <uid>: "Nome" }

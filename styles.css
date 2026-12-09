@@ -287,3 +287,16 @@ section.entra :is(.pc,.it,.pg,.set):nth-child(6){animation-delay:.2s}section.ent
 .demob{display:none;margin:0 0 10px;padding:8px 14px;border-radius:12px;background:light-dark(#fff3bf,#3a3214);color:light-dark(#7a5a00,#ffe066);font-size:13px;font-weight:600;text-align:center}
 body.demo .demob{display:block}
 body.demo #acc,body.demo #nosync{display:none}
+/* entradas: a receber e "Recebeu?" */
+.amt.arec{color:var(--mute)}
+.arecl{margin:12px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:13px;color:var(--mute)}.arecl b{color:var(--ink)}
+.rcbc{background:light-dark(#d3f9d8,#183a22);color:light-dark(#1b4d2a,#d3f9d8);border-radius:24px;padding:16px;margin-top:14px;display:grid;gap:12px}
+.rcbc .tp{display:flex;align-items:center;gap:12px}
+.rcbc .ib{width:48px;height:48px;border-radius:16px;background:light-dark(#2b8a3e,#40c057);color:light-dark(#fff,#0e1420);display:grid;place-items:center;flex:none}
+.rcbc .ib svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.rcbc .q{flex:1;min-width:0}.rcbc small{display:block;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.6px}
+.rcbc .nm{font-size:17px;font-weight:700}.rcbc .q span{font-size:13px}
+.rcbc .bts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.rcbc .bt{margin:0;background:light-dark(#2b8a3e,#40c057);color:light-dark(#fff,#0e1420)}
+.rcbc .bt.nao{background:transparent;border:1.5px solid currentColor;color:inherit}
+.rcbc .bt:is(:active,.toque){filter:brightness(.88)}
+section.entra .rcbc{animation:surge .45s cubic-bezier(.2,.8,.2,1) both}
