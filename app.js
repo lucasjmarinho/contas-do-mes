@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.18.0';
+const VERSAO = '1.19.0';
 // Demonstração: abrir com ?demo usa dados fictícios só nesta aba (sessionStorage), sem login e sem nuvem.
 const DEMO = new URLSearchParams(location.search).has('demo');
 const $ = id => document.getElementById(id);
@@ -654,6 +654,19 @@ function arrastarFecha(sh) {
   sh.addEventListener('touchend', fim); sh.addEventListener('touchcancel', fim);
 }
 arrastarFecha($('det')); arrastarFecha($('form'));
+// Gesto/botão de voltar fecha a janela aberta: ao abrir uma janela, cria um passo no histórico;
+// voltar consome esse passo e fecha; fechar de outro jeito (arrastar, Fechar, tocar fora) desfaz o passo.
+const algumaAberta = () => $('ovd').classList.contains('on') || $('ovf').classList.contains('on');
+const obsJanela = new MutationObserver(() => {
+  const aberta = algumaAberta(), marcada = !!(history.state && history.state.janela);
+  if (aberta && !marcada) history.pushState({ janela: true }, '');
+  else if (!aberta && marcada) history.back();   // fechou sem ser pelo voltar: desfaz o passo
+});
+for (const o of [$('ovd'), $('ovf')]) obsJanela.observe(o, { attributes: true, attributeFilter: ['class'] });
+addEventListener('popstate', e => {
+  if (algumaAberta()) { closeAll(); return; }   // o passo já saiu do histórico
+  if (e.state && e.state.janela) history.back();   // "avançar" para um passo de janela já fechada: pula
+});
 // Cor ao tocar: o iPhone só aplica :active com um ouvinte de toque; a classe "toque" segura a cor um instante.
 document.addEventListener('touchstart', () => { }, { passive: true });
 document.addEventListener('click', e => { const el = e.target.closest('button, a, [role=button]'); if (!el) return; el.classList.add('toque'); setTimeout(() => el.classList.remove('toque'), 300); }, true);
