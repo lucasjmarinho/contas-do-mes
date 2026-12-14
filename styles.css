@@ -300,3 +300,8 @@ body.demo #acc,body.demo #nosync{display:none}
 .rcbc .bt.nao{background:transparent;border:1.5px solid currentColor;color:inherit}
 .rcbc .bt:is(:active,.toque){filter:brightness(.88)}
 section.entra .rcbc{animation:surge .45s cubic-bezier(.2,.8,.2,1) both}
+/* categorias tocáveis */
+.lg button{display:grid;grid-template-columns:12px minmax(0,1fr) auto auto 12px;gap:10px;align-items:center;font-size:14px;width:100%;text-align:left;padding:8px 6px;margin:-4px -6px;width:calc(100% + 12px);border-radius:10px;color:var(--ink);transition:background-color .18s}
+.lg button:is(:active,.toque){background-color:var(--toque)}.lg button u{text-decoration:none;color:var(--mute);font-size:18px;text-align:right}
+.stk i[data-catf]{cursor:pointer}
+.volta{display:block;margin:-4px 0 10px;padding:6px 0;font-weight:600;color:var(--prit)}
