@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.20.0';
+const VERSAO = '1.21.0';
 // Demonstração: abrir com ?demo usa dados fictícios só nesta aba (sessionStorage), sem login e sem nuvem.
 const DEMO = new URLSearchParams(location.search).has('demo');
 const $ = id => document.getElementById(id);
@@ -140,7 +140,9 @@ const doMes = (y, m) => { const ym = ymOf(y, m); return S.bills.filter(b => visi
 // Entradas (salários e rendas extras) seguem a mesma regra de repetição das contas.
 const entMes = (y, m) => { const ym = ymOf(y, m); return (S.incomes || []).filter(b => visivel(b, ym)).map(comVal(ym)).sort((a, b) => a.day - b.day || a.name.localeCompare(b.name)); };
 // Entrada recebida: as que repetem contam a partir do dia de recebimento; as pontuais só depois de confirmadas (rcb).
-const recebida = (b, y, m) => isRec(b) ? dueDate(b, y, m) <= today : !!b.rcb;
+const recebida = (b, y, m) => isRec(b) ? (dueDate(b, y, m) <= today || !!(b.rcbm && b.rcbm[ymOf(y, m)])) : !!b.rcb;
+// Entrada fixa marcada como recebida antes do dia previsto (rcbm['AAAA-MM']).
+const adiantada = (b, y, m) => isRec(b) && dueDate(b, y, m) > today && !!(b.rcbm && b.rcbm[ymOf(y, m)]);
 const somaRec = (l, y, m) => l.filter(b => recebida(b, y, m)).reduce((a, b) => a + b.amount, 0);
 // Pontuais cuja data já chegou e ainda não foram confirmadas ("Recebeu?"); "Ainda não" adia para o dia seguinte.
 const aConfirmar = () => (S.incomes || []).filter(b => !isRec(b) && !b.rcb && b.ym && b.adiado !== hojeStr() && (() => { const [y, m] = b.ym.split('-').map(Number); return dueDate(b, y, m - 1) <= today; })());
@@ -178,9 +180,9 @@ function status(b) {
 // ---------- desenho ----------
 const row = b => {
   const p = isPaid(b, ymOf(vy, vm)); const [c, t] = status(b);
-  return `<div class="it${p ? ' paid' : ''}" data-open="${esc(b.id)}" role="button" tabindex="0">${icon(b.cat)}<div><div class="nm">${esc(b.name)}${isParc(b) ? `<small class="pc">${parcN(b, ymOf(vy, vm))}/${b.parc}</small>` : isRec(b) ? REC : ''}</div><span class="tag ${c}">${esc(t)}</span>${quemDe(b) ? `<span class="qm" style="color:${corQuem(quemDe(b))}">${esc(quemDe(b))}</span>` : ''}</div><div class="amt">${brl(b.amount)}${b.base != null ? '<small>só este mês</small>' : ''}</div><button class="ck" data-pay="${esc(b.id)}" aria-label="${p ? 'Desmarcar' : 'Marcar como paga'}: ${esc(b.name)}">${CK}</button></div>`;
+  return `<div class="it${p ? ' paid' : ''}" data-open="${esc(b.id)}" role="button" tabindex="0">${icon(b.cat)}<div><div class="nm">${esc(b.name)}${isParc(b) ? `<small class="pq0">${parcN(b, ymOf(vy, vm))}/${b.parc}</small>` : isRec(b) ? REC : ''}</div><span class="tag ${c}">${esc(t)}</span>${quemDe(b) ? `<span class="qm" style="color:${corQuem(quemDe(b))}">${esc(quemDe(b))}</span>` : ''}</div><div class="amt">${brl(b.amount)}${b.base != null ? '<small>só este mês</small>' : ''}</div><button class="ck" data-pay="${esc(b.id)}" aria-label="${p ? 'Desmarcar' : 'Marcar como paga'}: ${esc(b.name)}">${CK}</button></div>`;
 };
-const rowInc = b => `<div class="it inc" data-inc="${esc(b.id)}" role="button" tabindex="0"><span class="ic" style="color:#2b8a3e;background:light-dark(#dff5e3,#16321f)"><svg viewBox="0 0 24 24">${P.entrada}</svg></span><div><div class="nm">${esc(b.name)}${isRec(b) ? REC : ''}</div>${(() => { const r = recebida(b, vy, vm), d = Math.min(b.day, dim(vy, vm)), conf = !isRec(b) && !r && dueDate(b, vy, vm) <= today; return `<span class="tag ${r ? 'ok' : conf ? 'late' : 'soon'}">${r ? (isRec(b) ? 'Todo mês' : 'Extra') + ' · recebido' : conf ? 'Confirmar recebimento' : 'A receber · dia ' + d}</span>`; })()}${quemDe(b) ? `<span class="qm" style="color:${corQuem(quemDe(b))}">${esc(quemDe(b))}</span>` : ''}</div><div class="amt ${recebida(b, vy, vm) ? 'pos' : 'arec'}">+ ${brl(b.amount)}${b.base != null ? '<small>só este mês</small>' : ''}</div></div>`;
+const rowInc = b => `<div class="it inc" data-inc="${esc(b.id)}" role="button" tabindex="0"><span class="ic" style="color:#2b8a3e;background:light-dark(#dff5e3,#16321f)"><svg viewBox="0 0 24 24">${P.entrada}</svg></span><div><div class="nm">${esc(b.name)}${isRec(b) ? REC : ''}</div>${(() => { const r = recebida(b, vy, vm), d = Math.min(b.day, dim(vy, vm)), adi = adiantada(b, vy, vm), conf = !isRec(b) && !r && dueDate(b, vy, vm) <= today; return `<span class="tag ${r ? 'ok' : conf ? 'late' : 'soon'}">${r ? (adi ? 'Recebido antes' : isRec(b) ? 'Recebido' : 'Extra · recebido') : conf ? 'Recebeu?' : 'A receber · dia ' + d}</span>`; })()}${quemDe(b) ? `<span class="qm" style="color:${corQuem(quemDe(b))}">${esc(quemDe(b))}</span>` : ''}</div><div class="amt ${recebida(b, vy, vm) ? 'pos' : 'arec'}">+ ${brl(b.amount)}${b.base != null ? '<small>só este mês</small>' : ''}</div><button class="ck${recebida(b, vy, vm) ? ' on' : ''}" data-rcbq="${esc(b.id)}" aria-label="${recebida(b, vy, vm) ? 'Recebida' : 'Marcar como recebida'}"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></button></div>`;
 const sorted = () => doMes(vy, vm).sort((a, b) => a.day - b.day || a.name.localeCompare(b.name));
 
 // Anima o número do topo do valor antigo até o novo.
@@ -390,14 +392,14 @@ function render() {
   let h = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(x => `<div class="h">${x}</div>`).join('');
   for (let i = 0; i < first; i++) h += '<div class="dy e"></div>';
   for (let d = 1; d <= n; d++) {
-    const on = bills.filter(b => Math.min(b.day, n) === d);
+    const on = bills.filter(b => Math.min(b.day, n) === d), en = ents.filter(b => Math.min(b.day, n) === d);
     const td = vy === today.getFullYear() && vm === today.getMonth() && d === today.getDate();
-    h += `<button class="dy${td ? ' td' : ''}${selDay === d ? ' sel' : ''}" data-day="${d}" aria-label="Dia ${d}${on.length ? ', ' + on.length + ' conta(s)' : ''}">${d}<span class="ds">${on.slice(0, 3).map(b => `<i class="${isPaid(b, ym) ? 'p' : ''}"></i>`).join('')}</span></button>`;
+    h += `<button class="dy${td ? ' td' : ''}${selDay === d ? ' sel' : ''}" data-day="${d}" aria-label="Dia ${d}${on.length ? ', ' + on.length + ' conta(s)' : ''}${en.length ? ', ' + en.length + ' entrada(s)' : ''}">${d}<span class="ds">${on.slice(0, en.length ? 2 : 3).map(b => `<i class="${isPaid(b, ym) ? 'p' : ''}"></i>`).join('')}${en.length ? `<i class="e${en.every(b => recebida(b, vy, vm)) ? ' r' : ''}"></i>` : ''}</span></button>`;
   }
   $('cal').innerHTML = h;
-  const dl = selDay ? bills.filter(b => Math.min(b.day, n) === selDay) : bills;
+  const dl = selDay ? bills.filter(b => Math.min(b.day, n) === selDay) : bills, de = selDay ? ents.filter(b => Math.min(b.day, n) === selDay) : ents;
   $('dayt').textContent = selDay ? `Dia ${selDay} de ${MES[vm]}` : 'Todas neste mês';
-  $('dayl').innerHTML = dl.length ? dl.map(row).join('') : '<div class="empty">Nenhuma conta neste dia.</div>';
+  $('dayl').innerHTML = (dl.length || de.length) ? dl.map(row).join('') + (de.length ? `<div class="lsub">Entradas previstas</div>` + de.map(rowInc).join('') : '') : '<div class="empty">Nada neste dia.</div>';
   $('opts').innerHTML = [[0, 'No dia'], [1, '1 dia antes'], [2, '2 dias'], [3, '3 dias'], [5, '5 dias'], [7, '1 semana']].map(([v, t]) => `<button data-av="${v}" aria-pressed="${+PREF.aviso === v}">${t}</button>`).join('');
   const gb = S.bills.filter(aindaVale);
   $('gl').innerHTML = gb.length ? gb.map(b => `<a href="${esc(gcal(b))}" target="_blank" rel="noopener">${esc(b.name)}<span>+ Adicionar</span></a>`).join('') : '<div class="sub">Cadastre contas primeiro.</div>';
@@ -525,6 +527,20 @@ function marcarRecebida(id, sim) {
   render(); gravar({ incomes: S.incomes });
   toast(sim === null ? `“${b.name}” voltou para a receber` : sim ? `“${b.name}” recebida ✓ Já conta no balanço` : 'Tudo bem, pergunto de novo amanhã', prev);
 }
+// Entrada fixa: marca/desmarca o recebimento só no mês que está na tela.
+function marcarMes(id, sim) {
+  const prev = snap(), b = S.incomes.find(x => x.id === id), ym = ymOf(vy, vm); if (!b) return;
+  S.incomes = S.incomes.map(x => { if (x.id !== id) return x; const n = { ...x, rcbm: { ...x.rcbm } }; if (sim) n.rcbm[ym] = hojeStr(); else delete n.rcbm[ym]; if (!Object.keys(n.rcbm).length) delete n.rcbm; return n; });
+  render(); gravar({ incomes: S.incomes });
+  toast(sim ? `“${b.name}” de ${MES[vm]} recebida ✓ Já conta no balanço` : `“${b.name}” de ${MES[vm]} voltou para a receber`, prev);
+}
+// Botão de check na lista de entradas.
+function toggleRecebida(id) {
+  const b = (S.incomes || []).find(x => x.id === id); if (!b) return;
+  if (!isRec(b)) { marcarRecebida(id, b.rcb ? null : true); return; }
+  if (dueDate(b, vy, vm) <= today && !adiantada(b, vy, vm)) { toast(`“${b.name}” já conta desde o dia ${Math.min(b.day, dim(vy, vm))}`); return; }
+  marcarMes(id, !adiantada(b, vy, vm));
+}
 function openInc(id) {
   const b0 = (S.incomes || []).find(x => x.id === id); if (!b0) return;
   const b = comVal(ymOf(vy, vm))(b0);
@@ -532,8 +548,8 @@ function openInc(id) {
   <div class="dv pos">+ ${brl(b.amount)}</div>
   <div class="kv">${b.base != null ? `<div><span>Valor normal</span><b>+ ${brl(b.base)} <small class="sub">(${MES[vm]} está diferente)</small></b></div>` : ''}<div><span>Repetição</span><b>${repTxt(b)}</b></div><div><span>Recebe</span><b>${isRec(b) ? 'todo dia ' + b.day : 'dia ' + b.day}</b></div>${pessoas().length ? `<div><span>De quem</span><b>${esc(quemDe(b) || 'Da casa (dos dois)')}</b></div>` : ''}${b.note ? `<div><span>Obs.</span><b>${esc(b.note)}</b></div>` : ''}</div>
   ${isRec(b) ? (b.base != null ? `<button class="bt s" data-act="ivalnorm">Voltar ao valor normal em ${MES[vm]}</button>` : `<button class="bt s" data-act="ivalmes">Valor diferente só em ${MES[vm]}</button>`) : ''}
-  ${!isRec(b) ? (b.rcb ? '<button class="bt s" data-act="irnao">Desmarcar recebimento</button>' : '<button class="bt p" data-act="irsim">Sim, já recebi</button>') : ''}
-  <button class="bt ${isRec(b) ? 'p' : 's'}" data-act="iedit">Editar</button>
+  ${!isRec(b) ? (b.rcb ? '<button class="bt s" data-act="irnao">Desmarcar recebimento</button>' : '<button class="bt p" data-act="irsim">Sim, já recebi</button>') : adiantada(b, vy, vm) ? `<button class="bt s" data-act="irmnao">Desmarcar recebimento de ${MES[vm]}</button>` : !recebida(b, vy, vm) ? `<button class="bt p" data-act="irmsim">Já recebi a de ${MES[vm]}</button>` : ''}
+  <button class="bt s" data-act="iedit">Editar</button>
   ${isRec(b) ? '<button class="bt d" data-act="istop">Parar de repetir a partir deste mês</button>' : ''}
   <button class="bt d" data-act="idel">${isRec(b) ? 'Excluir de todos os meses' : 'Excluir entrada'}</button>`;
   $('det').dataset.id = id; $('det').dataset.modo = 'inc'; $('ovd').classList.add('on');
@@ -570,7 +586,8 @@ $('det').onclick = e => {
     const o = e.target.closest('[data-open]'); if (o) { e.stopPropagation(); openDet(o.dataset.open); return; }
   }
   if ($('det').dataset.modo === 'pessoa') {
-    const q = $('det').dataset.pessoa, pay = e.target.closest('[data-pay]');
+    const q = $('det').dataset.pessoa, pay = e.target.closest('[data-pay]'), rq = e.target.closest('[data-rcbq]');
+    if (rq) { e.stopPropagation(); toggleRecebida(rq.dataset.rcbq); openPessoa(q); return; }
     if (pay) { e.stopPropagation(); togglePay(pay.dataset.pay); openPessoa(q); return; }
     const o = e.target.closest('[data-open]'); if (o) { e.stopPropagation(); openDet(o.dataset.open); return; }
     const i = e.target.closest('[data-inc]'); if (i) { e.stopPropagation(); openInc(i.dataset.inc); return; }
@@ -585,6 +602,7 @@ $('det').onclick = e => {
     S[k] = S[k].map(x => { if (x.id !== id) return x; const n = { ...x, vals: { ...x.vals } }; delete n.vals[ym]; if (!Object.keys(n.vals).length) delete n.vals; return n; });
     closeAll(); render(); gravar({ [k]: S[k] }); toast(`Valor normal de volta em ${MES[vm]}`, prev);
   }
+  if (a.dataset.act === 'irmsim' || a.dataset.act === 'irmnao') { closeAll(); marcarMes(id, a.dataset.act === 'irmsim'); return; }
   if (a.dataset.act === 'irsim' || a.dataset.act === 'irnao') { closeAll(); marcarRecebida(id, a.dataset.act === 'irsim' ? true : null); return; }
   if (a.dataset.act === 'iedit') { closeAll(); openForm(S.incomes.find(x => x.id === id), 'entrada'); }
   if (a.dataset.act === 'istop') {
@@ -719,6 +737,7 @@ $('form').onsubmit = e => {
     else delete vals[cur];
     if (Object.keys(vals).length) b.vals = vals;
   }
+  if (ent && rec && old && isRec(old) && old.rcbm) b.rcbm = old.rcbm;
   if (ent && !rec) {
     if (old && old.rcb) b.rcb = old.rcb; else if (old && old.adiado) b.adiado = old.adiado;
     const [yy, mm] = b.ym.split('-').map(Number);
@@ -753,6 +772,7 @@ for (const id of ['f-pn', 'f-pk', 'f-val']) $(id).addEventListener('input', recH
 
 // ---------- cliques gerais ----------
 document.querySelector('.app').addEventListener('click', e => {
+  const rq = e.target.closest('[data-rcbq]'); if (rq) { toggleRecebida(rq.dataset.rcbq); return; }
   const p = e.target.closest('[data-pay]');
   if (p) {
     const card = p.closest('.pc, .hj'), id = p.dataset.pay;
@@ -852,6 +872,7 @@ function limpa(b, conta) {
   const r = { id: String(b.id || ('c' + Math.random().toString(36).slice(2))), name: String(b.name).slice(0, 80), amount: Math.round((+b.amount || 0) * 100) / 100, day: Math.min(31, Math.max(1, parseInt(b.day, 10) || 1)), note: String(b.note || '').slice(0, 200), quem: String(b.quem || '').slice(0, 30) };
   if (conta) r.cat = CATS[b.cat] ? b.cat : 'Outros';
   if (b.vals && typeof b.vals === 'object') { const v = {}; for (const [k, x] of Object.entries(b.vals)) if (ymOk(k) && +x >= 0) v[k] = Math.round(+x * 100) / 100; if (Object.keys(v).length) r.vals = v; }
+  if (!conta && b.rcbm && typeof b.rcbm === 'object') { const v = {}; for (const [k, x] of Object.entries(b.rcbm)) if (ymOk(k) && /^\d{4}-\d{2}-\d{2}$/.test(x)) v[k] = x; if (Object.keys(v).length) r.rcbm = v; }
   if (!conta) for (const k of ['rcb', 'adiado']) if (/^\d{4}-\d{2}-\d{2}$/.test(b[k])) r[k] = b[k];
   if (b.rec === false && ymOk(b.ym)) return { ...r, rec: false, ym: b.ym };
   return { ...r, rec: true, ...(conta && b.parc > 0 && ymOk(b.start) ? { parc: Math.min(120, parseInt(b.parc, 10)) } : {}), ...(ymOk(b.from) ? { from: b.from } : {}), ...(ymOk(b.start) ? { start: b.start } : {}), ...(ymOk(b.end) ? { end: b.end } : {}) };
