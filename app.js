@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.24.0';
+const VERSAO = '1.25.0';
 // Demonstração: abrir com ?demo usa dados fictícios só nesta aba (sessionStorage), sem login e sem nuvem.
 const DEMO = new URLSearchParams(location.search).has('demo');
 const $ = id => document.getElementById(id);
@@ -67,7 +67,6 @@ try { PREF = { ...PREF, ...JSON.parse(localStorage.getItem('contas-pref') || '{}
 if (DEMO) { try { PREF = { ...PREF, ...JSON.parse(sessionStorage.getItem('contas-demo-pref') || '{}') }; } catch (e) { } PREF.nome = 'Ana'; PREF.verUp = PREF.verUp || false; }
 const savePref = () => { try { (DEMO ? sessionStorage : localStorage).setItem(DEMO ? 'contas-demo-pref' : 'contas-pref', JSON.stringify(PREF)); } catch (e) { } };
 let modo = 'local';           // 'local' | 'nuvem'
-let sairConta = null;
 let F = null, ref = null, uid = null, auth = null, editId = null, formCat = 'Moradia', undoState = null;
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -452,7 +451,7 @@ function route() {
   $('vt').textContent = TT[v]; $('add').hidden = v === 'ajustes'; document.querySelector('.hd').hidden = v === 'inicio'; document.querySelector('.hd .mon').style.display = v === 'compras' || v === 'ajustes' ? 'none' : '';
   const ab = TABS.map(([k, l, s]) => `<a href="#${k}"${k === v ? ' aria-current="page"' : ''}><svg viewBox="0 0 24 24">${s}</svg>${l}</a>`);
   ab.splice(2, 0, '<span aria-hidden="true"></span>'); $('tabs').innerHTML = ab.join('');
-  if (v === 'ajustes') { drawPush(); drawTrava(); }
+  if (v === 'ajustes') drawPush();
   animarEntrada(v);
   scrollTo(0, 0);
 }
@@ -966,40 +965,6 @@ document.addEventListener('visibilitychange', () => {
 });
 let perAtual = periodo(); setInterval(() => { const p = periodo(); if (p !== perAtual) { perAtual = p; render(); } }, 60000);
 
-// ---------- bloqueio com Face ID / digital (WebAuthn; vale só neste aparelho) ----------
-// É uma trava de tela: os dados continuam protegidos pelo login. A chave fica no aparelho (PREF.trava = id da credencial).
-const BIO = IOS ? 'Face ID' : ANDROID ? 'digital' : 'biometria';
-const b64t = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-const deB64t = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - t.length % 4) % 4)), c => c.charCodeAt(0));
-const aleat = n => crypto.getRandomValues(new Uint8Array(n));
-let saiuEm = 0, desbloqueando = false;
-function travar() { if (!PREF.trava || DEMO) return; document.documentElement.classList.add('travado'); $('trava').hidden = false; $('trerr').textContent = ''; $('trbtn').textContent = 'Desbloquear com ' + BIO; $('trsenha').hidden = !(firebaseConfig && firebaseConfig.apiKey); }
-function liberar() { document.documentElement.classList.remove('travado'); $('trava').hidden = true; }
-async function desbloquear(auto) {
-  if (desbloqueando || !PREF.trava) return; desbloqueando = true; if (!auto) $('trerr').textContent = '';
-  try { await navigator.credentials.get({ publicKey: { challenge: aleat(32), allowCredentials: [{ type: 'public-key', id: deB64t(PREF.trava) }], userVerification: 'required', timeout: 60000 } }); liberar(); }
-  catch (e) { if (!auto) $('trerr').textContent = 'Não foi possível confirmar. Tente de novo.'; }
-  desbloqueando = false;
-}
-async function drawTrava() {
-  const ok = !DEMO && !!window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable().catch(() => false);
-  $('travat').textContent = DEMO ? 'Não disponível na demonstração.' : !ok ? `Este aparelho não tem ${BIO} disponível para o app.` : PREF.trava ? `Ligado: o app pede ${BIO} ao abrir neste aparelho.` : `Pedir ${BIO} sempre que abrir o app neste aparelho.`;
-  $('travab').hidden = !ok; $('travab').textContent = (PREF.trava ? 'Desligar ' : 'Ligar ') + BIO; $('travab').className = 'bt ' + (PREF.trava ? 's' : 'p');
-}
-$('travab').onclick = async () => {
-  if (PREF.trava) { delete PREF.trava; savePref(); drawTrava(); toast(BIO + ' desligado neste aparelho'); return; }
-  try {
-    const c = await navigator.credentials.create({ publicKey: { challenge: aleat(32), rp: { name: 'Contas do Mês' }, user: { id: aleat(16), name: 'Contas do Mês', displayName: 'Contas do Mês' },
-      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' }, timeout: 60000 } });
-    PREF.trava = b64t(c.rawId); savePref(); toast(`Pronto: o app vai pedir ${BIO} ao abrir`);
-  } catch (e) { toast(`Não foi possível ligar o ${BIO}.`); }
-  drawTrava();
-};
-$('trbtn').onclick = () => desbloquear(false);
-$('trsenha').onclick = () => { if (modo === 'nuvem' && sairConta) { liberar(); sairConta(); } };
-// Volta a travar se o app ficou mais de 1 minuto em segundo plano.
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saiuEm = Date.now(); else if (PREF.trava && saiuEm && Date.now() - saiuEm > 60000) { travar(); desbloquear(true); } });
-
 // ---------- inicialização ----------
 $('ver').textContent = 'Contas do Mês · versão ' + VERSAO;
 route();
@@ -1054,10 +1019,11 @@ async function iniciarNuvem() {
     try { await a.sendPasswordResetEmail(auth, em); $('lerr').textContent = 'Enviamos um link para redefinir a senha.'; }
     catch (err) { $('lerr').textContent = erros[err.code] || 'Não foi possível enviar.'; }
   };
-  $('sair').onclick = () => a.signOut(auth); sairConta = () => a.signOut(auth);
+  $('sair').onclick = () => a.signOut(auth);
 }
 
-if (PREF.trava && !DEMO) { travar(); desbloquear(true); } else liberar();
+// O bloqueio com Face ID foi removido: limpa a preferência antiga deste aparelho.
+if (PREF.trava) { delete PREF.trava; savePref(); }
 if (DEMO) {
   try { S = JSON.parse(sessionStorage.getItem('contas-demo') || 'null'); } catch (e) { S = null; }
   if (!S) { S = dadosDemo(); salvarLocal(); }
