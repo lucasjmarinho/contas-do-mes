@@ -4,12 +4,14 @@ App (PWA) de contas mensais de um casal, em português do Brasil. Publicado no G
 a partir da branch `main` (raiz). Não há etapa de build: os arquivos são servidos como estão.
 
 ## Arquivos
-- `index.html` — estrutura das telas (abas Início, Contas [com Entradas e Calendário], Compras, Ajustes; login). O Início mostra um resumo
-  (`#rs`: balanço, maior gasto, comparação com o mês anterior); cada linha abre numa janela o conteúdo de `#extras` (oculto).
-- `styles.css` — visual "Oceano" (Poppins; topo em degradê #1864ab→#0c8599, que vira #141a4a→#5f3dc4
-  à noite via classe `noite` no `<html>`, das 18h às 5h; cartão laranja "Vence hoje"; próximas contas em
-  cartões com a cor forte da categoria (`FORTE` em app.js); claro/escuro via `light-dark()`).
-  `--pri` é cor de fundo (botões), `--prit` é cor de texto/ícone (mais clara no tema escuro).
+- `index.html` — estrutura das telas (abas Início, Contas [com Entradas e Calendário], Compras, Ajustes; login). O Início é em
+  blocos ("Bento"): o bloco preto `#car` desliza entre 4 páginas (falta pagar → entradas → categorias → gráfico, com bolinhas
+  `#dots`); `#tsob` (sobra, abre o balanço) e `#thj` (atrasadas / vence hoje com check / próxima / tudo pago); "Recebeu?" em
+  linha (`#rcb`); 3 próximas contas (`#up`). Balanço, categorias e gráfico completos abrem numa janela a partir de `#extras` (oculto).
+  O + abre um menu (Conta, Entrada, Compra). Na aba Contas, os blocos `#tri` filtram (falta pagar, pagas, atrasadas).
+- `styles.css` — visual "Bento" (Bricolage Grotesque; bege #efeae0, preto #1a1a1a, laranja #ff7a45, verde #c9e4a7; escuro
+  #121110 com blocos grafite #262320; claro/escuro via `light-dark()`; barra de abas flutuante escura).
+  `--pri` é cor de fundo dos botões (preto no claro, laranja no escuro) com texto `--onpri`; `--prit` é cor de texto de destaque.
 - `app.js` — toda a lógica (módulo ES). Dois modos:
   - **local**: `firebaseConfig` nulo → dados no `localStorage` (`contas-local`); começa vazio (exemplos antigos s1…s6 são removidos).
   - **nuvem**: Firebase Auth (e-mail/senha) + Firestore, documento único `casas/{CASA}`.
@@ -21,7 +23,7 @@ a partir da branch `main` (raiz). Não há etapa de build: os arquivos são serv
   `entry.js` que reexporta as funções importadas em `app.js` (ver `iniciarNuvem`).
 - `sw.js` — service worker (offline e atualização). **Aumente `VERSAO` em `sw.js` e `VERSAO`
   em `app.js` a cada mudança publicada**, para os celulares pegarem a versão nova.
-- `manifest.webmanifest`, `icons/` — instalação na tela inicial (ícone em `icons/icon.svg`: moeda dourada com casa, fundo oceano; PNGs gerados do SVG, maskable com escala .8 no grupo `#arte`; ao trocar, aumente o `?v=` em index.html, manifest e app.js).
+- `manifest.webmanifest`, `icons/` — instalação na tela inicial (ícone em `icons/icon.svg`: moeda preta com cifrão laranja e anel de progresso, fundo bege; PNGs gerados do SVG, maskable com escala .8 no grupo `#arte`; ao trocar, aumente o `?v=` em index.html, manifest e app.js).
 - `firestore.rules` — modelo das regras do Firestore (os e-mails reais ficam só no Console).
 
 ## Modelo de dados (casas/{CASA})

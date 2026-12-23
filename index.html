@@ -3,25 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f3f7fc" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0e1420" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#efeae0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121110" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Contas">
 <title>Contas do Mês</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icons/icon-192.png?v=5">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=5">
+<link rel="icon" type="image/png" href="icons/icon-192.png?v=6">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=6">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <script>
 // Aplica o tema escolhido (Ajustes → Aparência) antes de desenhar, para não piscar.
 try { var t = JSON.parse(localStorage.getItem('contas-pref') || '{}').tema; if (t === 'claro' || t === 'escuro') document.documentElement.dataset.theme = t === 'claro' ? 'light' : 'dark'; } catch (e) { }
-// Topo muda com a hora: noite das 18h às 5h.
-var hh = new Date().getHours(); if (hh >= 18 || hh < 5) document.documentElement.classList.add('noite');
 </script>
 </head>
 <body>
@@ -33,26 +31,24 @@ var hh = new Date().getHours(); if (hh >= 18 || hh < 5) document.documentElement
 
   <section id="v-inicio">
     <div class="demob" id="demob">Versão de demonstração · dados fictícios</div>
-    <div class="hero" id="hero">
-      <svg class="deco dia" viewBox="0 0 200 200" aria-hidden="true"><g class="sol"><g class="raios" stroke="#ffd43b" stroke-width="4" stroke-linecap="round"><path d="M162 80v8M162 136v8M130 112h8M186 112h8M139.4 89.4l5.7 5.7M178.9 128.9l5.7 5.7M139.4 134.6l5.7-5.7M178.9 95.1l5.7-5.7"/></g><circle cx="162" cy="112" r="17" fill="#ffd43b"/></g><circle cx="150" cy="30" r="60" fill="#fff" opacity=".08"/><circle cx="180" cy="150" r="34" fill="#fff" opacity=".08"/><rect class="cf" x="92" y="124" width="10" height="10" rx="2" fill="#ffd43b" transform="rotate(20 97 129)"/><circle class="cf" cx="118" cy="150" r="4" fill="#9bf6d0"/><rect class="cf" x="120" y="70" width="7" height="7" rx="2" fill="#fff" opacity=".7" transform="rotate(-15 123 73)"/></svg>
-      <svg class="deco noite" viewBox="0 0 200 200" aria-hidden="true"><path class="lua" d="M162 86a26 26 0 1 0 22 40a22 22 0 0 1-22-40z" fill="#fff3c4"/><g class="estrelas" fill="#fff"><path d="M82 104l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M118 78l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" opacity=".8"/><circle cx="100" cy="16" r="1.8" opacity=".6"/><circle cx="30" cy="72" r="2" opacity=".7"/><circle cx="190" cy="168" r="2" opacity=".6"/></g></svg>
-      <div class="htop"><span id="saud">Olá!</span><div class="mon hmon"><button id="hprev" aria-label="Mês anterior">‹</button><span id="hmes" data-mesp role="button" tabindex="0" aria-label="Escolher mês"></span><button id="hnext" aria-label="Próximo mês">›</button></div></div>
-      <div class="l">Ainda falta pagar</div>
-      <div class="big num" id="pend">R$ 0,00</div>
-      <div class="bar"><i id="barra"></i></div>
-      <div class="frase" id="frase"></div>
-      <div class="totl" id="totl"></div>
+    <div class="top0"><button class="mesb" id="hmes" data-mesp aria-label="Escolher mês"></button><a class="av0" id="av0" href="#ajustes" aria-label="Ajustes">?</a></div>
+    <div class="bento">
+      <div class="carw">
+        <div class="car" id="car">
+          <div class="pag" id="pg-pend" data-ir="apagar" role="button" tabindex="0"><div class="hl">Falta pagar <span class="chv">›</span></div><div class="big num" id="pend">R$ 0,00</div><div class="bar"><i id="barra"></i></div><div class="hs" id="frase"></div></div>
+          <div class="pag" id="pg-ent" role="button" tabindex="0"></div>
+          <div class="pag" id="pg-cat" data-rs="cat" role="button" tabindex="0"></div>
+          <div class="pag" id="pg-hist" data-rs="hist" role="button" tabindex="0"></div>
+        </div>
+        <div class="dots" id="dots" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="tile" id="tsob" role="button" tabindex="0"></div>
+      <div class="tile" id="thj" role="button" tabindex="0"></div>
     </div>
-    <button class="alert" id="late" hidden></button>
     <div id="rcb"></div>
     <div class="sample" id="sample" hidden><span>Estas são contas de exemplo.</span><button id="clr">Apagar exemplos</button></div>
-    <div class="rs" id="rs"></div>
-    <div id="hoje"></div>
-    <h2 id="upt">Próximas contas <a href="#contas">Ver todas</a></h2>
-    <div class="pcs" id="up"></div>
-    <button class="mais" id="upmais" hidden></button>
-    <h2 id="pgt"><button class="exp" id="pgbtn" aria-expanded="false"></button></h2>
-    <div class="list" id="pg"></div>
+    <h2 id="upt">Próximas <a href="#contas" data-ir="apagar">Ver todas</a></h2>
+    <div class="list" id="up"></div>
     <div id="extras" hidden>
       <div class="bal" id="bal"></div>
       <div id="histw"><div class="hist" id="hist"></div></div>
@@ -68,7 +64,7 @@ var hh = new Date().getHours(); if (hh >= 18 || hh < 5) document.documentElement
     <div class="seg tipo" id="tipoc" role="group" aria-label="Ver"><button data-tc="contas" aria-pressed="true">Contas</button><button data-tc="entradas" aria-pressed="false">Entradas</button><button data-tc="calendario" aria-pressed="false">Calendário</button></div>
     <div id="vc-entradas" hidden><div class="entot" id="entot"></div><div class="list" id="ent"></div></div>
     <div id="vc-contas">
-    <div class="seg" role="group" aria-label="Filtro"><button data-f="todas" aria-pressed="true">Todas</button><button data-f="apagar" aria-pressed="false">A pagar</button><button data-f="pagas" aria-pressed="false">Pagas</button></div>
+    <div class="tri" id="tri" role="group" aria-label="Filtro"></div>
     <div class="list" id="all"></div>
     </div>
     <div id="vc-cal" hidden>
@@ -172,7 +168,7 @@ var hh = new Date().getHours(); if (hh >= 18 || hh < 5) document.documentElement
 
 <div class="login" id="login" hidden>
   <form id="lform">
-    <img src="icons/icon-192.png?v=5" alt="">
+    <img src="icons/icon-192.png?v=6" alt="">
     <h1>Contas do Mês</h1>
     <p>Entre com o e-mail e a senha da sua conta.</p>
     <label for="l-email">E-mail</label><input id="l-email" name="email" type="email" autocomplete="username" required>
