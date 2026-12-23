@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-<!-- Ícone "8G": moeda preta com cifrão laranja e anel de progresso, fundo bege (estilo Bento). -->
-<rect width="1024" height="1024" fill="#efeae0"/>
+<!-- Ícone "8B com degradê": fundo laranja em degradê, anel de progresso e cifrão pretos. -->
+<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffa166"/><stop offset="1" stop-color="#ee5a28"/></linearGradient></defs>
+<rect width="1024" height="1024" fill="url(#g)"/>
 <g id="arte">
-<circle cx="512" cy="512" r="340" fill="none" stroke="#ddd5c6" stroke-width="60"/>
-<path d="M512 172A340 340 0 1 1 172 512" fill="none" stroke="#ff7a45" stroke-width="60" stroke-linecap="round"/>
-<circle cx="512" cy="512" r="270" fill="#1a1a1a"/>
-<g transform="translate(512 512) scale(0.5) translate(-512 -512)" fill="none" stroke="#ff7a45" stroke-width="120" stroke-linecap="round" stroke-linejoin="round"><path d="M650 382C640 322 582 292 512 292C432 292 378 334 378 394C378 528 652 496 652 634C652 700 592 734 512 734C426 734 368 700 362 636"/><path d="M512 196V292M512 734V828"/></g>
+<circle cx="512" cy="512" r="300" fill="none" stroke="#ffffff" stroke-opacity=".35" stroke-width="80"/>
+<path d="M512 212A300 300 0 1 1 212 512" fill="none" stroke="#1a1a1a" stroke-width="80" stroke-linecap="round"/>
+<g transform="translate(512 512) scale(0.5) translate(-512 -512)" fill="none" stroke="#1a1a1a" stroke-width="120" stroke-linecap="round" stroke-linejoin="round"><path d="M650 382C640 322 582 292 512 292C432 292 378 334 378 394C378 528 652 496 652 634C652 700 592 734 512 734C426 734 368 700 362 636"/><path d="M512 196V292M512 734V828"/></g>
 </g>
 </svg>
