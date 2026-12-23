@@ -357,3 +357,9 @@ section.entra .tile:nth-of-type(2){animation-delay:.05s}section.entra .tile:nth-
 .ck.pop,.tck.pop{animation:pop .35s ease}
 .mch{width:20px;height:20px;fill:none;stroke:var(--mute);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .mon button{font-size:24px;font-weight:500}.hd .sub{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* bloqueio com Face ID */
+.trava{position:fixed;inset:0;z-index:25;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:calc(env(safe-area-inset-top) + 24px) 28px calc(env(safe-area-inset-bottom) + 24px);text-align:center}
+.travado #trava[hidden]{display:flex!important}
+.travado .app,.travado .nav,.travado .fab{visibility:hidden}
+.trava img{width:88px;height:88px;border-radius:22px;margin-bottom:14px;box-shadow:0 10px 30px rgba(26,26,26,.18)}
+.trava p{color:var(--mute);margin:4px 0 18px}.trava .bt{max-width:320px}

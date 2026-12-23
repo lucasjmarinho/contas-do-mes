@@ -50,6 +50,10 @@ Pagamentos são gravados campo a campo (`FieldPath('paid', ym, id)`) para duas p
 atropelarem; edições de contas regravam o array `bills`. A antecedência do lembrete é
 preferência de cada aparelho (`localStorage` `contas-pref`), assim como o tema (`tema`: sistema/claro/escuro,
 aplicado via `data-theme` no `<html>`; um script no `<head>` aplica antes de desenhar).
+Bloqueio (Ajustes → Bloqueio): Face ID/digital via WebAuthn (`navigator.credentials`), só no aparelho; `PREF.trava` guarda o id
+da credencial. O `<head>` põe a classe `travado` no `<html>` (esconde tudo) e o app pede a biometria ao abrir e ao voltar
+depois de 1 min em segundo plano. É uma trava de tela (sem servidor): os dados continuam protegidos pelo login; "Entrar com a
+senha" faz logout. Desligado no modo demo.
 
 Importar (Ajustes): backup completo substitui tudo; JSON com `"modo": "adicionar"` só acrescenta contas/entradas
 com ids novos (usado para cadastrar contas em lote sem colocar dados pessoais no repositório público).
