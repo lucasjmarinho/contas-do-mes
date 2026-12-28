@@ -3,7 +3,7 @@
 // Modo local: se firebase-config.js não tiver configuração, salva só no aparelho (localStorage).
 import { firebaseConfig, CASA } from './firebase-config.js';
 
-const VERSAO = '1.25.0';
+const VERSAO = '1.26.0';
 // Demonstração: abrir com ?demo usa dados fictícios só nesta aba (sessionStorage), sem login e sem nuvem.
 const DEMO = new URLSearchParams(location.search).has('demo');
 const $ = id => document.getElementById(id);
@@ -159,6 +159,9 @@ const parcN = (b, ym) => ymDiff(b.start, ym) + 1;   // número da parcela no mê
 const prevYm = (y, m) => m === 0 ? ymOf(y - 1, 11) : ymOf(y, m - 1);
 const nomeMes = ym => { const [y, m] = ym.split('-').map(Number); return MES[m - 1] + ' de ' + y; };
 const REC = '<svg class="rec" viewBox="0 0 24 24" aria-label="Repete todo mês"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg>';
+// Ordem das listas da aba Contas: as que faltam primeiro (por dia); depois as pagas/recebidas, da mais recente à mais antiga.
+const quandoPago = (b, ym) => { const p = pagoInfo(b, ym); return p && typeof p === 'object' ? (p.t || (p.d ? +new Date(p.d + 'T12:00') : 0)) : 0; };
+const quandoRecebida = (b, y, m) => { const d = isRec(b) ? ((b.rcbm && b.rcbm[ymOf(y, m)]) || null) : b.rcb; return d ? +new Date(d + 'T12:00') : +dueDate(b, y, m); };
 const pagoInfo = (b, ym) => (S.paid[ym] && S.paid[ym][b.id]) || null;
 const isPaid = (b, ym) => !!pagoInfo(b, ym);
 const meuNome = () => modo === 'nuvem' ? ((S.membros && uid && S.membros[uid]) || '') : (PREF.nome || '');
@@ -396,7 +399,8 @@ function render() {
   }
   $('stk').innerHTML = cs.map(([k, v]) => `<i data-catf="${esc(k)}" style="flex:${v};background:${cat(k)[1]}"></i>`).join('') || '<i style="flex:1;background:var(--line)"></i>';
   $('lg').innerHTML = cs.map(([k, v]) => `<button data-catf="${esc(k)}" aria-label="Ver contas de ${esc(k)}"><i style="background:${cat(k)[1]}"></i><span>${esc(k)}</span><em>${Math.round(v / tot * 100)}%</em><b>${brl(v)}</b><u>›</u></button>`).join('') || '<div class="sub">Sem dados.</div>';
-  $('ent').innerHTML = ents.length ? ents.map(rowInc).join('') : '<div class="empty">Nenhuma entrada neste mês.<br>Toque no + para adicionar salário ou renda extra.</div>';
+  const entsL = ents.map((b, i) => [b, i, recebida(b, vy, vm) ? quandoRecebida(b, vy, vm) : null]).sort((a, c) => (c[2] !== null) - (a[2] !== null) || (a[2] !== null ? c[2] - a[2] || c[0].day - a[0].day : 0) || a[1] - c[1]).map(x => x[0]);
+  $('ent').innerHTML = ents.length ? entsL.map(rowInc).join('') : '<div class="empty">Nenhuma entrada neste mês.<br>Toque no + para adicionar salário ou renda extra.</div>';
   $('entot').innerHTML = ents.length ? `Recebido em ${MES[vm]}: <b>${brl(totE)}</b>${aRec > 0.004 ? ` · a receber: <b>${brl(aRec)}</b>` : ''}` : '';
   // "Recebeu?": entradas pontuais cuja data chegou (de qualquer mês).
   $('rcb').innerHTML = aConfirmar().map(b => { const [y, m] = b.ym.split('-').map(Number), dt = dueDate(b, y, m - 1), hj = +dt === +today; return `<div class="al"><span class="ald"></span><div class="q"><b>Recebeu ${esc(b.name)}?</b><small>${brl(b.amount)} · ${hj ? 'previsto para hoje' : 'previsto para ' + dt.getDate() + ' de ' + MES[dt.getMonth()].slice(0, 3)}${quemDe(b) ? ' · ' + esc(quemDe(b)) : ''}</small></div><button class="sim" data-rcbsim="${esc(b.id)}">Sim</button><button class="nao" data-rcbnao="${esc(b.id)}">Não</button></div>`; }).join('');
@@ -405,7 +409,8 @@ function render() {
   if (document.activeElement !== $('f-pessoas')) $('f-pessoas').value = pessoas().join(', ');
   const nAp = open.length, nAt = late.length;
   $('tri').innerHTML = [['apagar', nAp, 'falta pagar'], ['pagas', paidL.length, paidL.length === 1 ? 'paga' : 'pagas'], ['atr', nAt, nAt === 1 ? 'atrasada' : 'atrasadas']].map(([k, n, t]) => `<button data-f="${k}" aria-pressed="${filt === k}" class="${k === 'atr' && n ? 'red' : ''}"><b>${n}</b><span>${t}</span></button>`).join('');
-  const fl = bills.filter(b => filt === 'todas' || (filt === 'atr' ? late.includes(b) : (filt === 'pagas') === isPaid(b, ym)));
+  const fl = bills.filter(b => filt === 'todas' || (filt === 'atr' ? late.includes(b) : (filt === 'pagas') === isPaid(b, ym)))
+    .map((b, i) => [b, i, isPaid(b, ym) ? quandoPago(b, ym) : null]).sort((a, c) => (a[2] !== null) - (c[2] !== null) || (a[2] !== null ? c[2] - a[2] || c[0].day - a[0].day : 0) || a[1] - c[1]).map(x => x[0]);
   $('all').innerHTML = fl.length ? fl.map(row).join('') : `<div class="empty">${filt === 'atr' ? 'Nenhuma conta atrasada.' : filt === 'pagas' ? 'Nenhuma conta paga ainda.' : filt === 'apagar' ? 'Tudo pago neste mês.' : 'Nada por aqui.'}</div>`;
   const first = new Date(vy, vm, 1).getDay(), n = dim(vy, vm);
   let h = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'].map(x => `<div class="h">${x}</div>`).join('');
@@ -501,7 +506,7 @@ function togglePay(id) {
   const b = S.bills.find(x => x.id === id);
   if (S.paid[ym][id]) { delete S.paid[ym][id]; render(); gravarPago(ym, id, null); toast('Marcada como não paga'); }
   else {
-    const v = { d: hojeStr(), by: uid || '' }; S.paid[ym][id] = v; render(); gravarPago(ym, id, v);
+    const v = { d: hojeStr(), by: uid || '', t: Date.now() }; S.paid[ym][id] = v; render(); gravarPago(ym, id, v);
     const falta = doMes(vy, vm).filter(x => !isPaid(x, ym)).length;
     toast(falta ? `${b ? b.name : 'Conta'}: paga ✓` : 'Tudo pago neste mês!'); if (!falta) confete();
     for (const el of document.querySelectorAll(`[data-pay="${CSS.escape(id)}"]`)) { el.classList.add('pop'); setTimeout(() => el.classList.remove('pop'), 400); }

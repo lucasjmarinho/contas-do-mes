@@ -9,6 +9,8 @@ a partir da branch `main` (raiz). Não há etapa de build: os arquivos são serv
   `#dots`); `#tsob` (sobra, abre o balanço) e `#thj` (atrasadas / vence hoje com check / próxima / tudo pago); "Recebeu?" em
   linha (`#rcb`); 3 próximas contas (`#up`). Balanço, categorias e gráfico completos abrem numa janela a partir de `#extras` (oculto).
   O + abre um menu (Conta, Entrada, Compra). Na aba Contas, os blocos `#tri` filtram (falta pagar, pagas, atrasadas).
+  Ordem das listas da aba Contas: contas que faltam primeiro (por dia), depois as pagas da mais recente à mais antiga
+  (`paid.t` = horário do pagamento; antigos usam `paid.d`); em Entradas, as recebidas primeiro (mais recente no topo), depois as a receber.
 - `styles.css` — visual "Bento" (Bricolage Grotesque; bege #efeae0, preto #1a1a1a, laranja #ff7a45, verde #c9e4a7; escuro
   #121110 com blocos grafite #262320; claro/escuro via `light-dark()`; barra de abas flutuante escura).
   `--pri` é cor de fundo dos botões (preto no claro, laranja no escuro) com texto `--onpri`; `--prit` é cor de texto de destaque.
